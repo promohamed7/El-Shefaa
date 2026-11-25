@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Shefaa.API/Shefaa.API.csproj" />
+    <Project Path="src/Shefaa.Core/Shefaa.Core.csproj" />
+    <Project Path="src/Shefaa.Data/Shefaa.Data.csproj" />
+    <Project Path="src/Shefaa.Services/Shefaa.Services.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Shefaa.Tests/Shefaa.Tests.csproj" />
+  </Folder>
+</Solution>

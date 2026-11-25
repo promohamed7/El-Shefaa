@@ -1,0 +1,104 @@
+# Shefaa – Backend (BE1: Tech Lead & Platform)
+
+ASP.NET Core Web API on .NET 10 with EF Core and SQL Server. This repo covers BE1 tasks BE1-02 to BE1-13, plus tests, CI and this README.
+
+## Requirements
+
+- .NET 10 SDK (`dotnet --version` should start with `10.`)
+- Visual Studio 2022 (17.14+) or Visual Studio 2026, with the ASP.NET and web development workload
+- SQL Server LocalDB (installed with Visual Studio) or Azure SQL
+
+## Solution layout
+
+| Project | Role |
+|---|---|
+| `Shefaa.Core` | Entities, enums, role names, repository and unit-of-work interfaces. No EF or web references. |
+| `Shefaa.Data` | `ShefaaDbContext` (SQL Server), generic repository, unit of work, identity seeding. |
+| `Shefaa.Services` | Business logic: accounts, profiles, verification, admin, audit, ratings, reports, trust score. |
+| `Shefaa.API` | Controllers, validation (FluentValidation), global error handling (ProblemDetails), Swagger, JWT. |
+| `Shefaa.Tests` | xUnit unit tests (`Unit/`) and repository tests on SQLite in memory (`Integration/`). |
+
+Layers depend downward only: API → Services → Core, and API → Data → Core.
+
+## Setup (once)
+
+From the repo root in PowerShell:
+
+```powershell
+.\scripts\setup.ps1
+```
+
+The script creates `Shefaa.sln`, adds the projects, installs NuGet packages and project references, and builds. Running it again is safe.
+
+## Manual steps (developer)
+
+1. **Secrets.** Set the JWT key and, optionally, an admin account. Run these in the `Shefaa.API` folder:
+   ```powershell
+   dotnet user-secrets init --project src/Shefaa.API
+   dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>" --project src/Shefaa.API
+   dotnet user-secrets set "Seed:AdminEmail" "admin@shefaa.local" --project src/Shefaa.API
+   dotnet user-secrets set "Seed:AdminPassword" "<strong password>" --project src/Shefaa.API
+   ```
+2. **Initial migration.** Create it once, then commit the `Migrations` folder:
+   ```powershell
+   dotnet ef migrations add InitialCreate --project src/Shefaa.Data --startup-project src/Shefaa.API
+   ```
+   The API applies pending migrations on startup (`Database.MigrateAsync`).
+3. **Run.** Start `Shefaa.API` from Visual Studio (https profile). Swagger opens at `/swagger`.
+4. **Tests.** `dotnet test` or Test Explorer.
+5. **GitHub (BE1-01).** Create the repo, `develop` and `main` branches, and protect both (pull request required, one reviewer, CI must pass). Commit the `.github` folder.
+6. **Azure (BE1-17).** Create an App Service and an Azure SQL database. Put the publish profile into the repo secret `AZURE_WEBAPP_PUBLISH_PROFILE` and the app name into `AZURE_WEBAPP_NAME`. Set `ConnectionStrings:Default`, `Jwt:*`, `Cors:AllowedOrigins` and `App:BaseUrl` as App Service settings. Do not put secrets in `appsettings.json`.
+7. **Email.** `LoggingEmailSender` only writes to the log. Replace it with SendGrid in BE3-07.
+
+## Endpoints (BE1)
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| POST | `/api/auth/register` | anonymous | Create account, send confirmation email |
+| POST | `/api/auth/confirm-email` | anonymous | Confirm email |
+| POST | `/api/auth/login` | anonymous | Get access and refresh tokens |
+| POST | `/api/auth/refresh` | anonymous | Rotate tokens |
+| POST | `/api/auth/forgot-password` | anonymous | Send reset email (always 202) |
+| POST | `/api/auth/reset-password` | anonymous | Set new password |
+| GET / PUT | `/api/profile/health` | user | Health profile (private by default) |
+| POST | `/api/profile/doctor` | user | Create doctor profile (unverified) |
+| POST | `/api/profile/partner` | user | Create partner profile (unverified) |
+| GET / POST | `/api/dependents` | user | List and add dependents |
+| PUT / DELETE | `/api/dependents/{id}` | user | Edit and remove own dependents |
+| POST | `/api/verification` | user | Submit a verification document |
+| POST | `/api/reviews` | user | Rate another user (1–5) |
+| POST | `/api/reports` | user | Report a user or content |
+| GET | `/api/admin/users?search=` | Admin | Search users |
+| PUT | `/api/admin/users/{id}/status` | Admin | Active, Warned, Suspended or Blocked |
+| GET | `/api/admin/verifications/pending` | Admin | Verification queue |
+| POST | `/api/admin/verifications/{id}/decision` | Admin | Approve or reject (reason required) |
+| GET | `/api/admin/reports/open` | Admin | Open reports |
+| POST | `/api/admin/reports/{id}/decision` | Admin | Uphold or dismiss |
+| GET | `/api/admin/audit-logs?take=` | Admin | Recent audit entries |
+
+Enums are sent as strings (for example `"Clinic"`, `"Suspended"`).
+
+## Security notes
+
+- **Passwords:** ASP.NET Identity hashing, minimum 8 characters, uppercase letter and digit, lockout after 5 failed attempts for 15 minutes (NFR-004).
+- **Tokens:** access tokens are short-lived JWTs (15 min). Refresh tokens are random, stored only as SHA-256 hashes with an expiry, and rotated on every use. Password reset revokes the refresh token.
+- **CSRF:** not applicable. The API uses bearer tokens in the `Authorization` header, not cookies. (BE1-08 lists CSRF; this is the reason we do not add antiforgery tokens.)
+- **XSS:** input is stripped of HTML tags on write (`InputSanitizer`), and React escapes on output.
+- **SQL injection:** EF Core parameterises all queries. No raw SQL is used.
+- **Errors:** unknown exceptions return a generic 500 ProblemDetails. The details go to the log only.
+- **Authorization:** admin endpoints require the `Admin` role. Dependents are checked for ownership, and a non-owned id returns 404, not 403.
+
+## Decisions and deviations (please review)
+
+- **Spatial storage.** The team plan says NetTopologySuite geography types (BE1-03). BE1 stores coordinates as `Lat`/`Lng` doubles with range checks, because the ERD prototype does this and BE2 owns location search (BE2-05). Switch in BE2 if the team prefers geography.
+- **Catalog and banned list.** BE1-11 mentions admin APIs for the catalog and banned list. Those entities (Medicine, Category, ActiveIngredient, BannedSubstance) belong to BE2-01 and are not in this repo yet.
+- **Allergies, listing context on reviews, consultation context on reviews** depend on BE2/BE3 entities and are added when those land.
+- **Verification approval** verifies every profile the user has (doctor and/or partner). Splitting this needs a target type on `VerificationDocument`.
+- **One rating per reviewer and reviewee** (assumption, see `ReviewService`).
+- **Trust score:** no ratings starts at 50, each rating maps 1–5 to 0–100, each upheld report subtracts 10 (`TrustScoreCalculator`). The team plan marks this as Should, but it is implemented.
+- **Phone OTP (BE1-14) and impact statistics (BE1-15)** are not included. They are Should items and need Twilio and BE2 data.
+- **Swagger:** XML comments are included. The Swagger UI does not have an Authorize button yet; add one when needed.
+
+## Migration notes
+
+The migration-free prototype (`shefaa_schema.sql`, SQLite) is for reference only. The real schema comes from EF migrations.

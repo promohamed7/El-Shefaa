@@ -1,0 +1,13 @@
+## .NET build output
+bin/
+obj/
+out/
+*.user
+*.suo
+
+## Visual Studio
+.vs/
+
+## Local secrets (use dotnet user-secrets instead)
+appsettings.Development.json
+appsettings.*.local.json
