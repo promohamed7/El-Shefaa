@@ -30,6 +30,19 @@ From the repo root in PowerShell:
 
 The script creates `Shefaa.sln`, adds the projects, installs NuGet packages and project references, and builds. Running it again is safe.
 
+## Team workflow
+
+The repo is private on a free GitHub plan, so branch protection is not available. The team follows these rules instead:
+
+1. Never push directly to `main` or `develop`.
+2. For each task, create a branch from `develop`: `feature/BE1-06-auth` (use the task ID).
+3. Open a pull request into `develop`. Fill in the PR template.
+4. One other member reviews and approves the PR.
+5. Merge only when the CI check `build-and-test` is green.
+6. `main` only gets merges from `develop` when a release is ready.
+
+The solution file is `Shefaa.slnx` (created by .NET 10). Use it in every `dotnet` command.
+
 ## Manual steps (developer)
 
 1. **Secrets.** Set the JWT key and, optionally, an admin account. Run these in the `Shefaa.API` folder:
