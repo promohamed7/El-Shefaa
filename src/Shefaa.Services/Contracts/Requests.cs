@@ -39,3 +39,7 @@ public record ReviewRequest(string RevieweeId, int Rating);
 public record ReportRequest(ReportTargetType TargetType, string TargetId, string Reason);
 
 public record ReportDecisionRequest(bool Uphold);
+
+public record OtpSendRequest(string PhoneNumber);
+
+public record OtpVerifyRequest(string PhoneNumber, string Code);

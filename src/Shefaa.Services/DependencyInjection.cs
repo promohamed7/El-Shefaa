@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Shefaa.Services.Admin;
 using Shefaa.Services.Audit;
 using Shefaa.Services.Auth;
 using Shefaa.Services.Common;
+using Shefaa.Services.Impact;
 using Shefaa.Services.Moderation;
 using Shefaa.Services.Profiles;
 using Shefaa.Services.Verification;
@@ -28,6 +30,14 @@ public static class DependencyInjection
         services.AddScoped<ITrustScoreService, TrustScoreService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IOtpService, OtpService>();
+        services.AddScoped<IImpactService, ImpactService>();
+
+        // SMS: Twilio when Twilio:AccountSid is set, otherwise log the message (development only).
+        var twilio = configuration.GetSection("Twilio").Get<TwilioOptions>() ?? new TwilioOptions();
+        services.AddScoped<ISmsSender>(sp => string.IsNullOrWhiteSpace(twilio.AccountSid)
+            ? new LoggingSmsSender(sp.GetRequiredService<ILogger<LoggingSmsSender>>())
+            : new TwilioSmsSender(twilio));
 
         return services;
     }

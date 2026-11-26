@@ -159,3 +159,26 @@ public class ReportRequestValidator : AbstractValidator<ReportRequest>
         RuleFor(x => x.Reason).NotEmpty().MaximumLength(1000);
     }
 }
+
+public class OtpSendRequestValidator : AbstractValidator<OtpSendRequest>
+{
+    public OtpSendRequestValidator()
+    {
+        RuleFor(x => x.PhoneNumber)
+            .NotEmpty()
+            .Matches(@"^\+[1-9]\d{7,14}$")
+            .WithMessage("Use international format, for example +201234567890.");
+    }
+}
+
+public class OtpVerifyRequestValidator : AbstractValidator<OtpVerifyRequest>
+{
+    public OtpVerifyRequestValidator()
+    {
+        RuleFor(x => x.PhoneNumber)
+            .NotEmpty()
+            .Matches(@"^\+[1-9]\d{7,14}$")
+            .WithMessage("Use international format, for example +201234567890.");
+        RuleFor(x => x.Code).NotEmpty().Matches(@"^\d{6}$").WithMessage("The code must be 6 digits.");
+    }
+}
