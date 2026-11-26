@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Shefaa.Services.Auth;
 using Shefaa.Services.Contracts;
 
@@ -41,8 +42,9 @@ public class AuthController(IAuthService auth, IConfiguration configuration) : A
         return NoContent();
     }
 
-    /// <summary>Signs in and returns an access token and a refresh token.</summary>
+    /// <summary>Signs in and returns an access token and a refresh token. Limited to 5 attempts per IP per 15 minutes.</summary>
     [HttpPost("login")]
+    [EnableRateLimiting("auth")]
     public async Task<ActionResult<AuthResult>> Login(
         [FromBody] LoginRequest request,
         [FromServices] IValidator<LoginRequest> validator,
