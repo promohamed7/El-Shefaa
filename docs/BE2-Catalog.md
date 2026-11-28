@@ -5,7 +5,7 @@ Medicine catalog, categories, equipment types and banned substances (ERD v1.2: E
 ## Status
 - [x] Part 1: entities (`Shefaa.Core/Entities`)
 - [x] Part 2: DbSets, EF configuration, migration `AddMedicineCatalog` (`Shefaa.Data`)
-- [ ] Part 3: seed data
+- [x] Part 3: seed data (`Shefaa.Data/Seed/CatalogSeeder.cs`, called from `Program.cs`)
 - [ ] Part 4: services (search, `IsBanned`)
 - [ ] Part 5: read-only API endpoints
 - [ ] Part 6: tests
@@ -29,3 +29,7 @@ Medicine catalog, categories, equipment types and banned substances (ERD v1.2: E
 ## Run locally
 1. Set the secret: `dotnet user-secrets set "Jwt:Key" "<32+ chars>" --project src/Shefaa.API`
 2. Run `Shefaa.API`. Migrations apply on startup to LocalDB (`ShefaaDb`).
+
+## Seed data
+`CatalogSeeder` runs on every start and only adds rows that are missing.
+**It is development data.** A medical reviewer must approve the medicines, the prescription-only categories and the banned list before production.

@@ -114,6 +114,8 @@ using (var scope = app.Services.CreateScope())
         scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
         app.Configuration["Seed:AdminEmail"],
         app.Configuration["Seed:AdminPassword"]);
+
+    await CatalogSeeder.SeedAsync(db); // New line (BE2 - 01)
 }
 
 // ---- Pipeline ----
