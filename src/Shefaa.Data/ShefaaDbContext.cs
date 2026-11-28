@@ -27,6 +27,19 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
+    // ------- BE2: medicine catalog --------
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<ActiveIngredient> ActiveIngredients => Set<ActiveIngredient>();
+
+    public DbSet<Medicine> Medicines => Set<Medicine>();
+
+    public DbSet<MedicineIngredient> MedicineIngredients => Set<MedicineIngredient>();
+
+    public DbSet<BannedSubstance> BannedSubstances => Set<BannedSubstance>();
+
+    public DbSet<EquipmentType> EquipmentTypes => Set<EquipmentType>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -121,6 +134,51 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasIndex(x => x.Timestamp);
             e.HasIndex(x => new { x.EntityType, x.EntityId });
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+
+        // ---- BE2: medicine catalog (ENT-007, 008, 009, 025, 027, 028) ----
+        b.Entity<Category>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+
+        b.Entity<ActiveIngredient>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+
+        b.Entity<EquipmentType>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+
+        b.Entity<Medicine>(e =>
+        {
+            e.Property(x => x.BrandName).HasMaxLength(200).IsRequired();
+            e.HasIndex(x => x.BrandName);
+            e.HasOne(x => x.Category).WithMany(c => c.Medicines)
+                .HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<MedicineIngredient>(e =>
+        {
+            e.Property(x => x.Strength).HasMaxLength(50).IsRequired();
+            e.HasIndex(x => new { x.MedicineId, x.ActiveIngredientId }).IsUnique();
+            e.HasOne(x => x.Medicine).WithMany(m => m.Ingredients)
+                .HasForeignKey(x => x.MedicineId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.ActiveIngredient).WithMany()
+                .HasForeignKey(x => x.ActiveIngredientId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<BannedSubstance>(e =>
+        {
+            e.HasIndex(x => x.ActiveIngredientId).IsUnique();
+            e.HasOne(x => x.ActiveIngredient).WithMany()
+                .HasForeignKey(x => x.ActiveIngredientId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
