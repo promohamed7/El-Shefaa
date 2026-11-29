@@ -5,6 +5,7 @@ using Shefaa.Core.Enums;
 using Shefaa.Core.Interfaces;
 using Shefaa.Services.Common;
 using Shefaa.Services.Contracts;
+using Shefaa.Services.Listings.Safety;
 
 namespace Shefaa.Services.Listings;
 
@@ -30,7 +31,7 @@ public interface IListingService
 }
 
 /// <inheritdoc />
-public class ListingService(IUnitOfWork uow, IFileStorage storage) : IListingService
+public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafetyService safety) : IListingService
 {
     private static readonly Expression<Func<DonationListing, ListingDto>> ToDto = l => new ListingDto(
         l.Id,
@@ -67,6 +68,8 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage) : IListingSer
             var equipmentExists = await uow.Repository<EquipmentType>().Query().AnyAsync(e => e.Id == request.EquipmentTypeId, ct);
             if (!equipmentExists) throw new NotFoundException("Equipment type not found.");
         }
+        await safety.EnsureSafeAsync(
+    new ListingSafetyContext(request.ListingType, request.MedicineId, request.ExpiryDate, request.HandoverMethod, request.PartnerId), ct);
 
         var isMedicine = request.ListingType == ListingType.Medicine;
         var listing = new DonationListing
@@ -123,6 +126,10 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage) : IListingSer
     public async Task<ListingDto> UpdateAsync(string donorId, int listingId, UpdateListingRequest request, CancellationToken ct = default)
     {
         var listing = await FindEditableAsync(donorId, listingId, ct);
+
+        await safety.EnsureSafeAsync(
+            new ListingSafetyContext(listing.ListingType, listing.MedicineId, request.ExpiryDate, request.HandoverMethod, request.PartnerId), ct);
+
 
         listing.Quantity = request.Quantity;
         listing.ExpiryDate = listing.ListingType == ListingType.Medicine ? request.ExpiryDate : null;

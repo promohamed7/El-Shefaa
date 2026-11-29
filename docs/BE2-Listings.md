@@ -29,3 +29,17 @@ A donor creates, edits, cancels and reviews medicine or equipment donations (ERD
 - Photos are saved through `IFileStorage`. `LocalFileStorage` writes to `%LOCALAPPDATA%\Shefaa\uploads`. Add an Azure Blob implementation and change one registration line in `Shefaa.Services/DependencyInjection.cs`.
 - Medicine listings need two photos (FR-009). Enforced when listings become searchable (BE2-03/06).
 - Photo upload is built but not yet tested end to end.
+
+## Safety rules (BE2-03)
+Every create and edit runs the rules in `Shefaa.Services/Listings/Safety`. Each rule is a class implementing `IListingSafetyRule` (Strategy pattern); `ListingSafetyService` runs all of them and rejects with HTTP 400 listing every problem found.
+
+| Rule | Requirement |
+|---|---|
+| `ExpiryRule` | Medicine expiry must be later than today + 60 days (`SafetyOptions.MinExpiryDays`) (FR-011) |
+| `BannedSubstanceRule` | No ingredient of the medicine may be in `BannedSubstances` (FR-012) |
+| `ColdChainRule` | Cold-chain medicine needs partner pharmacy handover (FR-013) |
+| `PartnerRule` | Partner handover needs a verified partner pharmacy |
+
+To add a rule: create a class implementing `IListingSafetyRule` and register it in `Shefaa.Services/DependencyInjection.cs`.
+
+The "medicine needs two photos" rule (FR-009) is enforced when listings become searchable (BE2-06), because photos are uploaded after the listing exists.

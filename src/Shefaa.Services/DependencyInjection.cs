@@ -13,6 +13,7 @@ using Shefaa.Services.Catalog;
 using Shefaa.Services.Listings;
 using Shefaa.Core.Interfaces;
 using Shefaa.Services.Storage;
+using Shefaa.Services.Listings.Safety;
 
 namespace Shefaa.Services;
 
@@ -39,6 +40,13 @@ public static class DependencyInjection
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IListingService, ListingService>();
         services.AddSingleton<IFileStorage, LocalFileStorage>();
+        services.AddSingleton(new SafetyOptions());
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IListingSafetyRule, ExpiryRule>();
+        services.AddScoped<IListingSafetyRule, BannedSubstanceRule>();
+        services.AddScoped<IListingSafetyRule, ColdChainRule>();
+        services.AddScoped<IListingSafetyRule, PartnerRule>();
+        services.AddScoped<IListingSafetyService, ListingSafetyService>();
 
         // SMS: Twilio when Twilio:AccountSid is set, otherwise log the message (development only).
         var twilio = configuration.GetSection("Twilio").Get<TwilioOptions>() ?? new TwilioOptions();
