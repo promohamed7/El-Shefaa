@@ -405,6 +405,114 @@ namespace Shefaa.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Shefaa.Core.Entities.DonationListing", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("District")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DonorId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("EquipmentTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Governorate")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("HandoverCode")
+                        .HasMaxLength(4)
+                        .HasColumnType("nvarchar(4)");
+
+                    b.Property<string>("HandoverMethod")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<bool>("IsPharmacyVerified")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ListingType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<double>("LocationLat")
+                        .HasColumnType("float");
+
+                    b.Property<double>("LocationLng")
+                        .HasColumnType("float");
+
+                    b.Property<int?>("MedicineId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PartnerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReservedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DonorId");
+
+                    b.HasIndex("EquipmentTypeId");
+
+                    b.HasIndex("Governorate");
+
+                    b.HasIndex("MedicineId");
+
+                    b.HasIndex("PartnerId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("DonationListings", t =>
+                        {
+                            t.HasCheckConstraint("CK_DonationListings_Item", "([ListingType] = 'Medicine' AND [MedicineId] IS NOT NULL AND [EquipmentTypeId] IS NULL) OR ([ListingType] = 'Equipment' AND [EquipmentTypeId] IS NOT NULL AND [MedicineId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_DonationListings_Lat", "[LocationLat] BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("CK_DonationListings_Lng", "[LocationLng] BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("CK_DonationListings_Quantity", "[Quantity] > 0");
+                        });
+                });
+
             modelBuilder.Entity("Shefaa.Core.Entities.EquipmentType", b =>
                 {
                     b.Property<int>("Id")
@@ -461,6 +569,34 @@ namespace Shefaa.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_HealthProfiles_BloodType", "[BloodType] IS NULL OR [BloodType] IN ('A+','A-','B+','B-','AB+','AB-','O+','O-')");
                         });
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.ListingImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FileUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("ImageType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int>("ListingId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ListingId");
+
+                    b.ToTable("ListingImages");
                 });
 
             modelBuilder.Entity("Shefaa.Core.Entities.Medicine", b =>
@@ -776,6 +912,34 @@ namespace Shefaa.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Shefaa.Core.Entities.DonationListing", b =>
+                {
+                    b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DonorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Shefaa.Core.Entities.EquipmentType", "EquipmentType")
+                        .WithMany()
+                        .HasForeignKey("EquipmentTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Shefaa.Core.Entities.Medicine", "Medicine")
+                        .WithMany()
+                        .HasForeignKey("MedicineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Shefaa.Core.Entities.PartnerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("EquipmentType");
+
+                    b.Navigation("Medicine");
+                });
+
             modelBuilder.Entity("Shefaa.Core.Entities.HealthProfile", b =>
                 {
                     b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
@@ -783,6 +947,17 @@ namespace Shefaa.Data.Migrations
                         .HasForeignKey("Shefaa.Core.Entities.HealthProfile", "UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.ListingImage", b =>
+                {
+                    b.HasOne("Shefaa.Core.Entities.DonationListing", "Listing")
+                        .WithMany("Images")
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Listing");
                 });
 
             modelBuilder.Entity("Shefaa.Core.Entities.Medicine", b =>
@@ -860,6 +1035,11 @@ namespace Shefaa.Data.Migrations
             modelBuilder.Entity("Shefaa.Core.Entities.Category", b =>
                 {
                     b.Navigation("Medicines");
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.DonationListing", b =>
+                {
+                    b.Navigation("Images");
                 });
 
             modelBuilder.Entity("Shefaa.Core.Entities.Medicine", b =>

@@ -40,6 +40,12 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
 
     public DbSet<EquipmentType> EquipmentTypes => Set<EquipmentType>();
 
+
+    // ---- BE2: donation listings ----
+    public DbSet<DonationListing> DonationListings => Set<DonationListing>();
+
+    public DbSet<ListingImage> ListingImages => Set<ListingImage>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -179,6 +185,45 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasIndex(x => x.ActiveIngredientId).IsUnique();
             e.HasOne(x => x.ActiveIngredient).WithMany()
                 .HasForeignKey(x => x.ActiveIngredientId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ---- BE2: donation listings (ENT-010, 011) ----
+        b.Entity<DonationListing>(e =>
+        {
+            e.Property(x => x.DonorId).HasMaxLength(450);
+            e.Property(x => x.ListingType).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Condition).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Location).HasMaxLength(500).IsRequired();
+            e.Property(x => x.District).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Governorate).HasMaxLength(100).IsRequired();
+            e.Property(x => x.HandoverMethod).HasConversion<string>().HasMaxLength(24);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(24);
+            e.Property(x => x.HandoverCode).HasMaxLength(4);
+            e.HasIndex(x => x.DonorId);
+            e.HasIndex(x => x.Status);
+            e.HasIndex(x => x.MedicineId);
+            e.HasIndex(x => x.Governorate);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DonorId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Medicine).WithMany().HasForeignKey(x => x.MedicineId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.EquipmentType).WithMany().HasForeignKey(x => x.EquipmentTypeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<PartnerProfile>().WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_DonationListings_Item",
+                    "([ListingType] = 'Medicine' AND [MedicineId] IS NOT NULL AND [EquipmentTypeId] IS NULL) OR " +
+                    "([ListingType] = 'Equipment' AND [EquipmentTypeId] IS NOT NULL AND [MedicineId] IS NULL)");
+                t.HasCheckConstraint("CK_DonationListings_Quantity", "[Quantity] > 0");
+                t.HasCheckConstraint("CK_DonationListings_Lat", "[LocationLat] BETWEEN -90 AND 90");
+                t.HasCheckConstraint("CK_DonationListings_Lng", "[LocationLng] BETWEEN -180 AND 180");
+            });
+        });
+
+        b.Entity<ListingImage>(e =>
+        {
+            e.Property(x => x.FileUrl).HasMaxLength(2048).IsRequired();
+            e.Property(x => x.ImageType).HasConversion<string>().HasMaxLength(16);
+            e.HasOne(x => x.Listing).WithMany(l => l.Images)
+                .HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
