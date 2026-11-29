@@ -1,0 +1,59 @@
+﻿using Shefaa.Core.Enums;
+
+namespace Shefaa.Services.Contracts;
+
+// ---- Donation listings (BE2-02) ----
+
+/// <summary>Data for a new donation. Medicine listings set MedicineId, equipment listings set EquipmentTypeId.</summary>
+public record CreateListingRequest(
+    ListingType ListingType,
+    int? MedicineId,
+    int? EquipmentTypeId,
+    int Quantity,
+    DateOnly? ExpiryDate,
+    string Condition,
+    string Location,
+    double LocationLat,
+    double LocationLng,
+    string District,
+    string Governorate,
+    HandoverMethod HandoverMethod,
+    int? PartnerId);
+
+/// <summary>Editable fields of an existing listing. The item itself (medicine or equipment) cannot change.</summary>
+public record UpdateListingRequest(
+    int Quantity,
+    DateOnly? ExpiryDate,
+    string Condition,
+    string Location,
+    double LocationLat,
+    double LocationLng,
+    string District,
+    string Governorate,
+    HandoverMethod HandoverMethod,
+    int? PartnerId);
+
+/// <summary>A listing as its donor sees it (includes the exact location).</summary>
+public record ListingDto(
+    int Id,
+    ListingType ListingType,
+    int? MedicineId,
+    int? EquipmentTypeId,
+    string ItemName,
+    int Quantity,
+    DateOnly? ExpiryDate,
+    string Condition,
+    string Location,
+    double LocationLat,
+    double LocationLng,
+    string District,
+    string Governorate,
+    HandoverMethod HandoverMethod,
+    int? PartnerId,
+    ListingStatus Status,
+    bool IsPharmacyVerified,
+    DateTime CreatedAt,
+    IReadOnlyList<string> ImageUrls);
+
+/// <summary>The donor's impact counter (FR-009 history).</summary>
+public record DonorImpactDto(int Completed, int Active, int Total);
