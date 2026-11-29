@@ -6,7 +6,7 @@ Medicine catalog, categories, equipment types and banned substances (ERD v1.2: E
 - [x] Part 1: entities (`Shefaa.Core/Entities`)
 - [x] Part 2: DbSets, EF configuration, migration `AddMedicineCatalog` (`Shefaa.Data`)
 - [x] Part 3: seed data (`Shefaa.Data/Seed/CatalogSeeder.cs`, called from `Program.cs`)
-- [ ] Part 4: services (search, `IsBanned`)
+- [x] Part 4: services (`Shefaa.Services/Catalog/CatalogService.cs`: search, lists, `IsBannedAsync`)
 - [ ] Part 5: read-only API endpoints
 - [ ] Part 6: tests
 
