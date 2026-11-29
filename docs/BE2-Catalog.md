@@ -7,7 +7,7 @@ Medicine catalog, categories, equipment types and banned substances (ERD v1.2: E
 - [x] Part 2: DbSets, EF configuration, migration `AddMedicineCatalog` (`Shefaa.Data`)
 - [x] Part 3: seed data (`Shefaa.Data/Seed/CatalogSeeder.cs`, called from `Program.cs`)
 - [x] Part 4: services (`Shefaa.Services/Catalog/CatalogService.cs`: search, lists, `IsBannedAsync`)
-- [ ] Part 5: read-only API endpoints
+- [x] Part 5: read-only endpoints (`Shefaa.API/Controllers/CatalogController.cs`)
 - [ ] Part 6: tests
 
 ## Tables
@@ -33,3 +33,18 @@ Medicine catalog, categories, equipment types and banned substances (ERD v1.2: E
 ## Seed data
 `CatalogSeeder` runs on every start and only adds rows that are missing.
 **It is development data.** A medical reviewer must approve the medicines, the prescription-only categories and the banned list before production.
+
+## Endpoints (read-only, anonymous)
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/api/catalog/categories` | Categories and prescription flag |
+| GET | `/api/catalog/equipment-types` | Equipment types |
+| GET | `/api/catalog/medicines?query=&categoryId=&page=&pageSize=` | Search by brand or ingredient, paged (max 50) |
+| GET | `/api/catalog/medicines/{id}` | One medicine with ingredients and strengths (404 if missing) |
+
+## Run without a launch profile
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet run --project src/Shefaa.API --no-launch-profile --urls "http://localhost:5000"
+```
+Then open `http://localhost:5000/swagger`.
