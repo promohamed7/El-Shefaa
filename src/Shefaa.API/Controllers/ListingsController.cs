@@ -30,6 +30,8 @@ public class ListingsController(IListingService listings) : ApiControllerBase
 
     /// <summary>Lists the caller's listings, newest first. Optionally filter by status.</summary>
     /// <param name="status">Only listings in this state, e.g. Available or Completed.</param>
+    /// <param name="ct">Cancels the request when the client disconnects.</param>
+
     [HttpGet("mine")]
     public async Task<ActionResult<IReadOnlyList<ListingDto>>> ListMine([FromQuery] ListingStatus? status, CancellationToken ct) =>
         Ok(await listings.ListMineAsync(CurrentUserId, status, ct));
@@ -65,6 +67,16 @@ public class ListingsController(IListingService listings) : ApiControllerBase
         await listings.CancelAsync(CurrentUserId, id, ct);
         return NoContent();
     }
+
+    /// <summary>Pauses an Available listing so it stops appearing in search. Returns 409 for any other state.</summary>
+    [HttpPut("{id:int}/pause")]
+    public async Task<ActionResult<ListingDto>> Pause(int id, CancellationToken ct) =>
+        Ok(await listings.PauseAsync(CurrentUserId, id, ct));
+
+    /// <summary>Resumes a Paused listing. The safety rules are checked again (for example the expiry date). Returns 409 for any other state.</summary>
+    [HttpPut("{id:int}/resume")]
+    public async Task<ActionResult<ListingDto>> Resume(int id, CancellationToken ct) =>
+        Ok(await listings.ResumeAsync(CurrentUserId, id, ct));
 
     /// <summary>
     /// Uploads a photo for the caller's listing (JPEG, PNG or WebP, up to 5 MB, at most 5 photos).

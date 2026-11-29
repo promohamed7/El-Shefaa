@@ -6,6 +6,7 @@ using Shefaa.Core.Interfaces;
 using Shefaa.Services.Common;
 using Shefaa.Services.Contracts;
 using Shefaa.Services.Listings.Safety;
+using Shefaa.Services.Listings.State;
 
 namespace Shefaa.Services.Listings;
 
@@ -28,6 +29,12 @@ public interface IListingService
     Task<ListingDto> AddImageAsync(string donorId, int listingId, ImageUpload upload, ListingImageType imageType, CancellationToken ct = default);
 
     Task RemoveImageAsync(string donorId, int listingId, int imageId, CancellationToken ct = default);
+
+    /// <summary>Pauses an Available listing (FR-016).</summary>
+    Task<ListingDto> PauseAsync(string donorId, int listingId, CancellationToken ct = default);
+
+    /// <summary>Resumes a Paused listing. The safety rules run again, since the expiry date may have passed.</summary>
+    Task<ListingDto> ResumeAsync(string donorId, int listingId, CancellationToken ct = default);
 }
 
 /// <inheritdoc />
@@ -149,9 +156,32 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafet
     /// <inheritdoc />
     public async Task CancelAsync(string donorId, int listingId, CancellationToken ct = default)
     {
-        var listing = await FindEditableAsync(donorId, listingId, ct);
-        listing.Status = ListingStatus.Cancelled;
+        var listing = await FindOwnedAsync(donorId, listingId, ct);
+        ListingStateMachine.Transition(listing, ListingStatus.Cancelled);
         await uow.SaveChangesAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<ListingDto> PauseAsync(string donorId, int listingId, CancellationToken ct = default)
+    {
+        var listing = await FindOwnedAsync(donorId, listingId, ct);
+        ListingStateMachine.Transition(listing, ListingStatus.Paused);
+        await uow.SaveChangesAsync(ct);
+        return await GetMineAsync(donorId, listingId, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<ListingDto> ResumeAsync(string donorId, int listingId, CancellationToken ct = default)
+    {
+        var listing = await FindOwnedAsync(donorId, listingId, ct);
+        ListingStateMachine.EnsureCanTransition(listing.Status, ListingStatus.Available);
+
+        await safety.EnsureSafeAsync(
+            new ListingSafetyContext(listing.ListingType, listing.MedicineId, listing.ExpiryDate, listing.HandoverMethod, listing.PartnerId), ct);
+
+        ListingStateMachine.Transition(listing, ListingStatus.Available);
+        await uow.SaveChangesAsync(ct);
+        return await GetMineAsync(donorId, listingId, ct);
     }
 
     /// <inheritdoc />
@@ -206,13 +236,17 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafet
     }
 
     /// <summary>Finds the donor's own listing. A listing owned by someone else looks like a missing one (404).</summary>
+    private async Task<DonationListing> FindOwnedAsync(string donorId, int listingId, CancellationToken ct)
+        => await uow.Repository<DonationListing>().Query()
+               .FirstOrDefaultAsync(l => l.Id == listingId && l.DonorId == donorId, ct)
+           ?? throw new NotFoundException("Listing not found.");
+
+    /// <summary>Like <see cref="FindOwnedAsync"/>, but only for states in which the details may be edited.</summary>
     private async Task<DonationListing> FindEditableAsync(string donorId, int listingId, CancellationToken ct)
     {
-        var listing = await uow.Repository<DonationListing>().Query()
-                          .FirstOrDefaultAsync(l => l.Id == listingId && l.DonorId == donorId, ct)
-                      ?? throw new NotFoundException("Listing not found.");
+        var listing = await FindOwnedAsync(donorId, listingId, ct);
 
-        if (listing.Status is not (ListingStatus.Available or ListingStatus.Paused))
+        if (!ListingStateMachine.For(listing.Status).CanEdit)
         {
             throw new ConflictException("Only an available or paused listing can be changed.");
         }

@@ -43,3 +43,24 @@ Every create and edit runs the rules in `Shefaa.Services/Listings/Safety`. Each 
 To add a rule: create a class implementing `IListingSafetyRule` and register it in `Shefaa.Services/DependencyInjection.cs`.
 
 The "medicine needs two photos" rule (FR-009) is enforced when listings become searchable (BE2-06), because photos are uploaded after the listing exists.
+
+
+## State machine (BE2-04)
+`ListingStateMachine` (`Shefaa.Services/Listings/State`) is the only place that decides how a listing changes state. Other tasks call `ListingStateMachine.Transition(listing, newStatus)` instead of setting `Status`; a forbidden change throws a conflict (HTTP 409).
+
+| From | May move to |
+|---|---|
+| Available | Requested, Paused, Cancelled, Expired |
+| Requested | Reserved, Available, Cancelled, Expired |
+| Reserved | AwaitingVerification, Available, Cancelled |
+| AwaitingVerification | Completed, Reserved, Cancelled |
+| Paused | Available, Cancelled, Expired |
+| Completed, Cancelled, Expired | none (final) |
+
+- Details can be edited only in Available and Paused (`CanEdit`).
+- Only Available listings appear in public search (`IsVisibleInSearch`).
+- `ReservedAt` is set when a listing becomes Reserved and cleared when it returns to Available.
+- Resuming a paused listing runs the safety rules again.
+- The meaning of AwaitingVerification (between reservation and handover confirmation) is our assumption; confirm with the team.
+
+Extra endpoints: `PUT /api/listings/{id}/pause` and `PUT /api/listings/{id}/resume`. `DELETE /api/listings/{id}` now cancels from any non-final state.
