@@ -78,3 +78,24 @@ public record PublicListingDto(
     DateTime CreatedAt,
     double? DistanceKm,
     IReadOnlyList<string> ImageUrls);
+
+
+/// <summary>How search results are ordered (BE2-06).</summary>
+public enum ListingSort
+{
+    Newest,
+    Nearest,
+    ExpirySoonest
+}
+
+/// <summary>Search filters for available listings (BE2-06).</summary>
+public record SearchListingsRequest(
+    string? Query,
+    int? CategoryId,
+    ListingType? ListingType,
+    double? Lat,
+    double? Lng,
+    double? RadiusKm,
+    ListingSort Sort,
+    int Page,
+    int PageSize);

@@ -79,3 +79,21 @@ Handover strategies (`Shefaa.Services/Listings/Handover`, Strategy pattern) say 
 | PartnerPharmacy | The partner pharmacy's name and location (not the donor's address) |
 
 Use `HandoverStrategyFactory.For(method).LocationForSeeker(listing, partner)`.
+
+
+## Search (BE2-06)
+`GET /api/listings` searches available listings (signed-in users).
+
+| Parameter | Meaning |
+|---|---|
+| `query` | Part of the medicine name, any active ingredient or the equipment type |
+| `categoryId`, `listingType` | Filters |
+| `lat`, `lng` | Caller's position; adds `distanceKm` to every result |
+| `radiusKm` | Only results within this distance (needs `lat` and `lng`, up to 500) |
+| `sort` | `Newest` (default), `Nearest` (needs `lat` and `lng`), `ExpirySoonest` |
+| `page`, `pageSize` | Paging (page size up to 50) |
+
+- Only listings whose state is visible in search (`IsVisibleInSearch`, now Available) are returned.
+- A medicine listing needs at least two photos to appear (FR-009). Equipment listings have no such rule.
+- With a position, SQL first narrows by a bounding box and the real distance is measured in memory (`GeoMath`). Index `(Status, LocationLat, LocationLng)` (migration `AddListingSearchIndex`) supports this. Distance search looks at the 1000 newest candidates; move to SQL Server `geography` if the data grows much larger.
+- A donor also sees their own listings in search; blocking requests on one's own listing comes in BE2-08.

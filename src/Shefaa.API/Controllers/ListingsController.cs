@@ -106,6 +106,35 @@ public class ListingsController(IListingService listings) : ApiControllerBase
     }
 
     /// <summary>
+    /// Searches available listings. Matches the medicine name, any active ingredient or the equipment type.
+    /// Medicine listings with fewer than two photos are hidden (FR-009).
+    /// </summary>
+    /// <param name="query">Part of a medicine, ingredient or equipment name.</param>
+    /// <param name="categoryId">Only medicines of this category.</param>
+    /// <param name="listingType">Medicine or Equipment.</param>
+    /// <param name="lat">Caller's latitude. Send together with lng to get distances.</param>
+    /// <param name="lng">Caller's longitude. Send together with lat.</param>
+    /// <param name="radiusKm">Only listings within this many km (needs lat and lng, up to 500).</param>
+    /// <param name="ct">Cancels the request when the client disconnects.</param>
+    /// <param name="sort">Newest (default), Nearest (needs lat and lng) or ExpirySoonest.</param>
+    /// <param name="page">Page number, starting at 1.</param>
+    /// <param name="pageSize">Items per page (1 to 50).</param>
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<PublicListingDto>>> Search(
+        [FromQuery] string? query,
+        [FromQuery] int? categoryId,
+        [FromQuery] ListingType? listingType,
+        [FromQuery] double? lat,
+        [FromQuery] double? lng,
+        [FromQuery] double? radiusKm,
+        CancellationToken ct,
+        [FromQuery] ListingSort sort = ListingSort.Newest,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20) =>
+        Ok(await listings.SearchAsync(
+            new SearchListingsRequest(query, categoryId, listingType, lat, lng, radiusKm, sort, page, pageSize), ct));
+
+    /// <summary>
     /// Uploads a photo for the caller's listing (JPEG, PNG or WebP, up to 5 MB, at most 5 photos).
     /// Medicine listings need at least two photos (FR-009).
     /// </summary>

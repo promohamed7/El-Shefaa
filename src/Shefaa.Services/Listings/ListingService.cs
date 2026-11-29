@@ -39,6 +39,9 @@ public interface IListingService
 
     /// <summary>A listing as any signed-in user sees it. Only listings visible in search are returned (others are 404).</summary>
     Task<PublicListingDto> GetPublicAsync(int listingId, double? lat, double? lng, CancellationToken ct = default);
+
+    /// <summary>Searches available listings by name, ingredient or category, with distance filter and sort (BE2-06).</summary>
+    Task<IReadOnlyList<PublicListingDto>> SearchAsync(SearchListingsRequest request, CancellationToken ct = default);
 }
 
 /// <inheritdoc />
@@ -63,6 +66,26 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafet
         l.Status,
         l.IsPharmacyVerified,
         l.CreatedAt,
+        l.Images.Select(i => i.FileUrl).ToList());
+
+    private const int MaxPageSize = 50;
+    private const int MaxDistanceCandidates = 1000;
+
+    private static readonly Expression<Func<DonationListing, PublicListingDto>> ToPublic = l => new PublicListingDto(
+        l.Id,
+        l.ListingType,
+        l.MedicineId,
+        l.EquipmentTypeId,
+        l.Medicine != null ? l.Medicine.BrandName : l.EquipmentType!.Name,
+        l.Quantity,
+        l.ExpiryDate,
+        l.Condition,
+        l.District,
+        l.Governorate,
+        l.HandoverMethod,
+        l.IsPharmacyVerified,
+        l.CreatedAt,
+        (double?)null,
         l.Images.Select(i => i.FileUrl).ToList());
 
     /// <inheritdoc />
@@ -255,6 +278,111 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafet
             listing.CreatedAt,
             distance,
             listing.Images.Select(i => i.FileUrl).ToList());
+    }
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PublicListingDto>> SearchAsync(SearchListingsRequest request, CancellationToken ct = default)
+    {
+        if ((request.Lat is null) != (request.Lng is null))
+        {
+            throw new BusinessRuleException("Send both lat and lng, or neither.");
+        }
+
+        var hasPoint = request.Lat is not null && request.Lng is not null;
+        if (hasPoint && (request.Lat is < -90 or > 90 || request.Lng is < -180 or > 180))
+        {
+            throw new BusinessRuleException("lat must be between -90 and 90, and lng between -180 and 180.");
+        }
+
+        if (request.RadiusKm is not null && (!hasPoint || request.RadiusKm <= 0 || request.RadiusKm > 500))
+        {
+            throw new BusinessRuleException("radiusKm needs lat and lng and must be between 0 and 500.");
+        }
+
+        if (request.Sort == ListingSort.Nearest && !hasPoint)
+        {
+            throw new BusinessRuleException("Sorting by distance needs lat and lng.");
+        }
+
+        var page = Math.Max(request.Page, 1);
+        var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
+
+        // Only states that the state machine shows in search; medicine listings need two photos (FR-009).
+        var visible = Enum.GetValues<ListingStatus>().Where(s => ListingStateMachine.For(s).IsVisibleInSearch).ToList();
+        var query = uow.Repository<DonationListing>().Query()
+            .Where(l => visible.Contains(l.Status))
+            .Where(l => l.ListingType != ListingType.Medicine || l.Images.Count >= 2);
+
+        if (request.ListingType is not null)
+        {
+            query = query.Where(l => l.ListingType == request.ListingType);
+        }
+
+        if (request.CategoryId is not null)
+        {
+            query = query.Where(l => l.Medicine != null && l.Medicine.CategoryId == request.CategoryId);
+        }
+
+        var term = request.Query?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            query = query.Where(l =>
+                (l.Medicine != null && (l.Medicine.BrandName.Contains(term) ||
+                                        l.Medicine.Ingredients.Any(i => i.ActiveIngredient!.Name.Contains(term)))) ||
+                (l.EquipmentType != null && l.EquipmentType.Name.Contains(term)));
+        }
+
+        if (!hasPoint)
+        {
+            var ordered = request.Sort == ListingSort.ExpirySoonest
+                ? query.OrderBy(l => l.ExpiryDate == null).ThenBy(l => l.ExpiryDate)
+                : query.OrderByDescending(l => l.CreatedAt);
+
+            return await ordered.Skip((page - 1) * pageSize).Take(pageSize).Select(ToPublic).ToListAsync(ct);
+        }
+
+        var lat = request.Lat!.Value;
+        var lng = request.Lng!.Value;
+
+        // Narrow in SQL with a rectangle around the caller, then measure the real distance in memory.
+        if (request.RadiusKm is not null)
+        {
+            var box = GeoMath.BoundingBox(lat, lng, request.RadiusKm.Value);
+            query = query.Where(l => l.LocationLat >= box.MinLat && l.LocationLat <= box.MaxLat &&
+                                     l.LocationLng >= box.MinLng && l.LocationLng <= box.MaxLng);
+        }
+
+        var rows = await query
+            .OrderByDescending(l => l.CreatedAt)
+            .Take(MaxDistanceCandidates)
+            .Select(l => new { l.Id, l.LocationLat, l.LocationLng, l.CreatedAt, l.ExpiryDate })
+            .ToListAsync(ct);
+
+        var near = rows
+            .Select(x => new
+            {
+                x.Id,
+                x.CreatedAt,
+                x.ExpiryDate,
+                Km = Math.Round(GeoMath.DistanceKm(lat, lng, x.LocationLat, x.LocationLng), 1),
+            })
+            .Where(x => request.RadiusKm is null || x.Km <= request.RadiusKm);
+
+        var sorted = request.Sort switch
+        {
+            ListingSort.Nearest => near.OrderBy(x => x.Km),
+            ListingSort.ExpirySoonest => near.OrderBy(x => x.ExpiryDate is null).ThenBy(x => x.ExpiryDate),
+            _ => near.OrderByDescending(x => x.CreatedAt),
+        };
+
+        var pageRows = sorted.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var ids = pageRows.Select(x => x.Id).ToList();
+
+        var dtos = await uow.Repository<DonationListing>().Query()
+            .Where(l => ids.Contains(l.Id))
+            .Select(ToPublic)
+            .ToListAsync(ct);
+
+        return pageRows.Select(x => dtos.First(d => d.Id == x.Id) with { DistanceKm = x.Km }).ToList();
     }
 
     /// <inheritdoc />

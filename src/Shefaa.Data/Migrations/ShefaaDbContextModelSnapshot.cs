@@ -501,6 +501,8 @@ namespace Shefaa.Data.Migrations
 
                     b.HasIndex("Status");
 
+                    b.HasIndex("Status", "LocationLat", "LocationLng");
+
                     b.ToTable("DonationListings", t =>
                         {
                             t.HasCheckConstraint("CK_DonationListings_Item", "([ListingType] = 'Medicine' AND [MedicineId] IS NOT NULL AND [EquipmentTypeId] IS NULL) OR ([ListingType] = 'Equipment' AND [EquipmentTypeId] IS NOT NULL AND [MedicineId] IS NULL)");

@@ -203,6 +203,7 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasIndex(x => x.Status);
             e.HasIndex(x => x.MedicineId);
             e.HasIndex(x => x.Governorate);
+            e.HasIndex(x => new { x.Status, x.LocationLat, x.LocationLng });
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DonorId).OnDelete(DeleteBehavior.NoAction);
             e.HasOne(x => x.Medicine).WithMany().HasForeignKey(x => x.MedicineId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.EquipmentType).WithMany().HasForeignKey(x => x.EquipmentTypeId).OnDelete(DeleteBehavior.Restrict);
