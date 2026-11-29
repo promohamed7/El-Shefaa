@@ -60,3 +60,21 @@ public record DonorImpactDto(int Completed, int Active, int Total);
 
 /// <summary>An uploaded image handed from the API to the service.</summary>
 public record ImageUpload(Stream Content, string ContentType, long Length);
+
+/// <summary>A listing as other users see it: district only, never the exact address or coordinates (FR-014).</summary>
+public record PublicListingDto(
+    int Id,
+    ListingType ListingType,
+    int? MedicineId,
+    int? EquipmentTypeId,
+    string ItemName,
+    int Quantity,
+    DateOnly? ExpiryDate,
+    string Condition,
+    string District,
+    string Governorate,
+    HandoverMethod HandoverMethod,
+    bool IsPharmacyVerified,
+    DateTime CreatedAt,
+    double? DistanceKm,
+    IReadOnlyList<string> ImageUrls);

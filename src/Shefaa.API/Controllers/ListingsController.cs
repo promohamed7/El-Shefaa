@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Shefaa.Core.Enums;
 using Shefaa.Services.Contracts;
 using Shefaa.Services.Listings;
+using Shefaa.Services.Common;
 
 
 namespace Shefaa.API.Controllers;
@@ -77,6 +78,32 @@ public class ListingsController(IListingService listings) : ApiControllerBase
     [HttpPut("{id:int}/resume")]
     public async Task<ActionResult<ListingDto>> Resume(int id, CancellationToken ct) =>
         Ok(await listings.ResumeAsync(CurrentUserId, id, ct));
+
+
+    /// <summary>
+    /// Gets a listing as other users see it: the district, never the exact address (FR-014).
+    /// Pass lat and lng to get the distance in km. Returns 404 for listings that are not available.
+    /// </summary>
+    /// <param name="id">Listing id.</param>
+    /// <param name="lat">Caller's latitude (-90 to 90). Send together with lng.</param>
+    /// <param name="lng">Caller's longitude (-180 to 180). Send together with lat.</param>
+    /// <param name="ct">Cancels the request when the client disconnects.</param>
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<PublicListingDto>> GetPublic(
+        int id, [FromQuery] double? lat, [FromQuery] double? lng, CancellationToken ct)
+    {
+        if ((lat is null) != (lng is null))
+        {
+            throw new BusinessRuleException("Send both lat and lng, or neither.");
+        }
+
+        if (lat is < -90 or > 90 || lng is < -180 or > 180)
+        {
+            throw new BusinessRuleException("lat must be between -90 and 90, and lng between -180 and 180.");
+        }
+
+        return Ok(await listings.GetPublicAsync(id, lat, lng, ct));
+    }
 
     /// <summary>
     /// Uploads a photo for the caller's listing (JPEG, PNG or WebP, up to 5 MB, at most 5 photos).

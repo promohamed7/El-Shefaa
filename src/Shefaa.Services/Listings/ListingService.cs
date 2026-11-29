@@ -7,6 +7,7 @@ using Shefaa.Services.Common;
 using Shefaa.Services.Contracts;
 using Shefaa.Services.Listings.Safety;
 using Shefaa.Services.Listings.State;
+using Shefaa.Services.Listings.Geo;
 
 namespace Shefaa.Services.Listings;
 
@@ -35,6 +36,9 @@ public interface IListingService
 
     /// <summary>Resumes a Paused listing. The safety rules run again, since the expiry date may have passed.</summary>
     Task<ListingDto> ResumeAsync(string donorId, int listingId, CancellationToken ct = default);
+
+    /// <summary>A listing as any signed-in user sees it. Only listings visible in search are returned (others are 404).</summary>
+    Task<PublicListingDto> GetPublicAsync(int listingId, double? lat, double? lng, CancellationToken ct = default);
 }
 
 /// <inheritdoc />
@@ -216,6 +220,41 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafet
         uow.Repository<ListingImage>().Remove(image);
         await uow.SaveChangesAsync(ct);
         await storage.DeleteAsync(image.FileUrl, ct);
+    }
+    /// <inheritdoc />
+    public async Task<PublicListingDto> GetPublicAsync(int listingId, double? lat, double? lng, CancellationToken ct = default)
+    {
+        var listing = await uow.Repository<DonationListing>().Query()
+                          .Include(l => l.Medicine)
+                          .Include(l => l.EquipmentType)
+                          .Include(l => l.Images)
+                          .FirstOrDefaultAsync(l => l.Id == listingId, ct);
+
+        if (listing is null || !ListingStateMachine.For(listing.Status).IsVisibleInSearch)
+        {
+            throw new NotFoundException("Listing not found.");
+        }
+
+        double? distance = lat is not null && lng is not null
+            ? Math.Round(GeoMath.DistanceKm(lat.Value, lng.Value, listing.LocationLat, listing.LocationLng), 1)
+            : null;
+
+        return new PublicListingDto(
+            listing.Id,
+            listing.ListingType,
+            listing.MedicineId,
+            listing.EquipmentTypeId,
+            listing.Medicine?.BrandName ?? listing.EquipmentType!.Name,
+            listing.Quantity,
+            listing.ExpiryDate,
+            listing.Condition,
+            listing.District,
+            listing.Governorate,
+            listing.HandoverMethod,
+            listing.IsPharmacyVerified,
+            listing.CreatedAt,
+            distance,
+            listing.Images.Select(i => i.FileUrl).ToList());
     }
 
     /// <inheritdoc />

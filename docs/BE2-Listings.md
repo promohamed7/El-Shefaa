@@ -64,3 +64,18 @@ The "medicine needs two photos" rule (FR-009) is enforced when listings become s
 - The meaning of AwaitingVerification (between reservation and handover confirmation) is our assumption; confirm with the team.
 
 Extra endpoints: `PUT /api/listings/{id}/pause` and `PUT /api/listings/{id}/resume`. `DELETE /api/listings/{id}` now cancels from any non-final state.
+
+## Location and handover (BE2-05)
+- Coordinates stay as `LocationLat`/`LocationLng` (doubles), like BE1. `GeoMath` (`Shefaa.Services/Listings/Geo`) gives the Haversine distance and a bounding box that search (BE2-06) uses to narrow the SQL query first.
+- Other users see `PublicListingDto`: district and governorate, never the exact address, coordinates or donor id (FR-014). Pass `lat` and `lng` to get `distanceKm`. Only listings visible in search are returned; the rest are 404.
+- Endpoint: `GET /api/listings/{id}?lat=&lng=`. The donor's own full view stays `GET /api/listings/mine/{id}`.
+
+Handover strategies (`Shefaa.Services/Listings/Handover`, Strategy pattern) say what the seeker may see after the donor accepts (used by BE2-09). The mapping below is our assumption; confirm with the team.
+
+| Method | Revealed after acceptance |
+|---|---|
+| InPerson | Nothing; the two agree on a place in chat |
+| Pickup | The donor's exact address |
+| PartnerPharmacy | The partner pharmacy's name and location (not the donor's address) |
+
+Use `HandoverStrategyFactory.For(method).LocationForSeeker(listing, partner)`.
