@@ -23,10 +23,14 @@ public interface IListingService
     Task CancelAsync(string donorId, int listingId, CancellationToken ct = default);
 
     Task<DonorImpactDto> GetImpactAsync(string donorId, CancellationToken ct = default);
+
+    Task<ListingDto> AddImageAsync(string donorId, int listingId, ImageUpload upload, ListingImageType imageType, CancellationToken ct = default);
+
+    Task RemoveImageAsync(string donorId, int listingId, int imageId, CancellationToken ct = default);
 }
 
 /// <inheritdoc />
-public class ListingService(IUnitOfWork uow) : IListingService
+public class ListingService(IUnitOfWork uow, IFileStorage storage) : IListingService
 {
     private static readonly Expression<Func<DonationListing, ListingDto>> ToDto = l => new ListingDto(
         l.Id,
@@ -141,6 +145,40 @@ public class ListingService(IUnitOfWork uow) : IListingService
         var listing = await FindEditableAsync(donorId, listingId, ct);
         listing.Status = ListingStatus.Cancelled;
         await uow.SaveChangesAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<ListingDto> AddImageAsync(string donorId, int listingId, ImageUpload upload, ListingImageType imageType, CancellationToken ct = default)
+    {
+        await FindEditableAsync(donorId, listingId, ct);
+
+        var count = await uow.Repository<ListingImage>().Query().CountAsync(i => i.ListingId == listingId, ct);
+        if (count >= ImageRules.MaxImagesPerListing)
+        {
+            throw new ConflictException($"A listing can have at most {ImageRules.MaxImagesPerListing} photos.");
+        }
+
+        var url = await storage.SaveAsync(upload.Content, ImageRules.ExtensionFor(upload.ContentType), ct);
+
+        await uow.Repository<ListingImage>().AddAsync(
+            new ListingImage { ListingId = listingId, FileUrl = url, ImageType = imageType }, ct);
+        await uow.SaveChangesAsync(ct);
+
+        return await GetMineAsync(donorId, listingId, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task RemoveImageAsync(string donorId, int listingId, int imageId, CancellationToken ct = default)
+    {
+        await FindEditableAsync(donorId, listingId, ct);
+
+        var image = await uow.Repository<ListingImage>().Query()
+                        .FirstOrDefaultAsync(i => i.Id == imageId && i.ListingId == listingId, ct)
+                    ?? throw new NotFoundException("Image not found.");
+
+        uow.Repository<ListingImage>().Remove(image);
+        await uow.SaveChangesAsync(ct);
+        await storage.DeleteAsync(image.FileUrl, ct);
     }
 
     /// <inheritdoc />

@@ -11,6 +11,8 @@ using Shefaa.Services.Profiles;
 using Shefaa.Services.Verification;
 using Shefaa.Services.Catalog;
 using Shefaa.Services.Listings;
+using Shefaa.Core.Interfaces;
+using Shefaa.Services.Storage;
 
 namespace Shefaa.Services;
 
@@ -36,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IImpactService, ImpactService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IListingService, ListingService>();
+        services.AddSingleton<IFileStorage, LocalFileStorage>();
 
         // SMS: Twilio when Twilio:AccountSid is set, otherwise log the message (development only).
         var twilio = configuration.GetSection("Twilio").Get<TwilioOptions>() ?? new TwilioOptions();

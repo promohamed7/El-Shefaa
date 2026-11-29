@@ -57,3 +57,6 @@ public record ListingDto(
 
 /// <summary>The donor's impact counter (FR-009 history).</summary>
 public record DonorImpactDto(int Completed, int Active, int Total);
+
+/// <summary>An uploaded image handed from the API to the service.</summary>
+public record ImageUpload(Stream Content, string ContentType, long Length);

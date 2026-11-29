@@ -5,6 +5,7 @@ using Shefaa.Core.Enums;
 using Shefaa.Services.Contracts;
 using Shefaa.Services.Listings;
 
+
 namespace Shefaa.API.Controllers;
 
 /// <summary>The signed-in donor's own donation listings (BE2-02, FR-009, FR-010).</summary>
@@ -63,5 +64,42 @@ public class ListingsController(IListingService listings) : ApiControllerBase
     {
         await listings.CancelAsync(CurrentUserId, id, ct);
         return NoContent();
+    }
+
+    /// <summary>
+    /// Uploads a photo for the caller's listing (JPEG, PNG or WebP, up to 5 MB, at most 5 photos).
+    /// Medicine listings need at least two photos (FR-009).
+    /// </summary>
+    [HttpPost("{id:int}/images")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<ListingDto>> AddImage(int id, [FromForm] UploadListingImageForm form, CancellationToken ct)
+    {
+        var error = ImageRules.Validate(form.File.ContentType, form.File.Length);
+        if (error is not null)
+        {
+            return BadRequest(new ProblemDetails { Title = "Invalid image", Detail = error, Status = 400 });
+        }
+
+        await using var stream = form.File.OpenReadStream();
+        var upload = new ImageUpload(stream, form.File.ContentType, form.File.Length);
+        return Ok(await listings.AddImageAsync(CurrentUserId, id, upload, form.ImageType, ct));
+    }
+
+    /// <summary>Removes a photo from the caller's listing.</summary>
+    [HttpDelete("{id:int}/images/{imageId:int}")]
+    public async Task<IActionResult> RemoveImage(int id, int imageId, CancellationToken ct)
+    {
+        await listings.RemoveImageAsync(CurrentUserId, id, imageId, ct);
+        return NoContent();
+    }
+
+    /// <summary>Multipart form for a listing photo.</summary>
+    public class UploadListingImageForm
+    {
+        /// <summary>The image file.</summary>
+        public IFormFile File { get; set; } = null!;
+
+        /// <summary>Pack (the box) or ExpiryLabel (the expiry date).</summary>
+        public ListingImageType ImageType { get; set; }
     }
 }
