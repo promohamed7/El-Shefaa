@@ -43,4 +43,12 @@ public class CatalogController(ICatalogService catalog) : ApiControllerBase
     [HttpGet("medicines/{id:int}")]
     public async Task<ActionResult<MedicineDto>> Medicine(int id, CancellationToken ct) =>
         Ok(await catalog.GetMedicineAsync(id, ct));
+
+    /// <summary>
+    /// Medicines with exactly the same active ingredients and strengths (FR-019),
+    /// each with the number of matching listings available now. Returns 404 when the medicine does not exist.
+    /// </summary>
+    [HttpGet("medicines/{id:int}/alternatives")]
+    public async Task<ActionResult<IReadOnlyList<AlternativeMedicineDto>>> Alternatives(int id, CancellationToken ct) =>
+        Ok(await catalog.GetAlternativesAsync(id, ct));
 }

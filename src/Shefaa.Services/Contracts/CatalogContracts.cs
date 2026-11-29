@@ -15,3 +15,6 @@ public record MedicineDto(
     bool RequiresPrescription,
     bool IsColdChain,
     IReadOnlyList<MedicineIngredientDto> Ingredients);
+
+/// <summary>A medicine with the same active ingredients and strengths, and how many listings of it are available now (FR-019).</summary>
+public record AlternativeMedicineDto(MedicineDto Medicine, int AvailableListings);

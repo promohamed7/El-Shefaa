@@ -48,3 +48,9 @@ $env:ASPNETCORE_ENVIRONMENT = "Development"
 dotnet run --project src/Shefaa.API --no-launch-profile --urls "http://localhost:5000"
 ```
 Then open `http://localhost:5000/swagger`.
+
+
+## Alternatives (BE2-07)
+`GET /api/catalog/medicines/{id}/alternatives` returns medicines with exactly the same active ingredients and the same strength for each one (FR-019), with the number of listings of each that are available now (visible in search and with two photos). Strengths are compared ignoring spaces and case ("500 mg" = "500mg"). 404 when the medicine does not exist.
+
+The allergy warning (FR-021) is not done yet: it needs BE1's `Allergies` table.

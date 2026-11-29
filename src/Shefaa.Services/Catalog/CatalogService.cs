@@ -4,6 +4,8 @@ using Shefaa.Core.Entities;
 using Shefaa.Core.Interfaces;
 using Shefaa.Services.Common;
 using Shefaa.Services.Contracts;
+using Shefaa.Core.Enums;
+using Shefaa.Services.Listings.State;
 
 namespace Shefaa.Services.Catalog;
 
@@ -23,6 +25,9 @@ public interface ICatalogService
 
     /// <summary>True when any ingredient of the medicine is banned. FR-012, D-03.</summary>
     Task<bool> IsBannedAsync(int medicineId, CancellationToken ct = default);
+
+    /// <summary>Other medicines with exactly the same active ingredients and strengths, with their available listing counts (FR-019).</summary>
+    Task<IReadOnlyList<AlternativeMedicineDto>> GetAlternativesAsync(int medicineId, CancellationToken ct = default);
 }
 
 /// <inheritdoc />
@@ -114,4 +119,49 @@ public class CatalogService(IUnitOfWork uow) : ICatalogService
         return await uow.Repository<MedicineIngredient>().Query()
             .AnyAsync(i => i.MedicineId == medicineId && banned.Any(b => b.ActiveIngredientId == i.ActiveIngredientId), ct);
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AlternativeMedicineDto>> GetAlternativesAsync(int medicineId, CancellationToken ct = default)
+    {
+        var source = await uow.Repository<Medicine>().Query()
+                         .Include(m => m.Ingredients)
+                         .FirstOrDefaultAsync(m => m.Id == medicineId, ct)
+                     ?? throw new NotFoundException("Medicine not found.");
+
+        var wanted = source.Ingredients.Select(i => (i.ActiveIngredientId, Normalize(i.Strength))).ToHashSet();
+        var ingredientIds = source.Ingredients.Select(i => i.ActiveIngredientId).ToList();
+
+        // SQL keeps medicines sharing at least one ingredient; the exact set comparison happens in memory.
+        var candidates = await uow.Repository<Medicine>().Query()
+            .Include(m => m.Ingredients)
+            .Where(m => m.Id != medicineId && m.Ingredients.Any(i => ingredientIds.Contains(i.ActiveIngredientId)))
+            .ToListAsync(ct);
+
+        var matchIds = candidates
+            .Where(m => m.Ingredients.Select(i => (i.ActiveIngredientId, Normalize(i.Strength))).ToHashSet().SetEquals(wanted))
+            .Select(m => m.Id)
+            .ToList();
+
+        if (matchIds.Count == 0) return [];
+
+        var visible = Enum.GetValues<ListingStatus>().Where(s => ListingStateMachine.For(s).IsVisibleInSearch).ToList();
+        var counts = await uow.Repository<DonationListing>().Query()
+            .Where(l => l.MedicineId != null && matchIds.Contains(l.MedicineId.Value)
+                        && visible.Contains(l.Status) && l.Images.Count >= 2)
+            .GroupBy(l => l.MedicineId!.Value)
+            .Select(g => new { Id = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Id, x => x.Count, ct);
+
+        var medicines = await uow.Repository<Medicine>().Query()
+            .Where(m => matchIds.Contains(m.Id))
+            .OrderBy(m => m.BrandName)
+            .Select(ToDto)
+            .ToListAsync(ct);
+
+        return medicines.Select(m => new AlternativeMedicineDto(m, counts.GetValueOrDefault(m.Id))).ToList();
+    }
+
+    /// <summary>"500 mg", "500mg" and "500 MG" count as the same strength.</summary>
+    private static string Normalize(string strength) =>
+        new string(strength.Where(c => !char.IsWhiteSpace(c)).ToArray()).ToLowerInvariant();
 }
