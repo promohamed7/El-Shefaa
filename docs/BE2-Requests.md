@@ -22,3 +22,27 @@ A seeker requests a listing; the donor sees who asked. Accepting and declining i
 
 ## Prescription privacy
 Prescriptions go through `IFileStorage.SavePrivateAsync` into a private folder (`%LOCALAPPDATA%\Shefaa\private`) that `/api/files` never serves. `PrescriptionUrl` stores the storage key, not a URL. Move to a private Azure Blob container when BE1-17 is ready.
+
+## Accept and decline (BE2-09)
+| Method | Route | Purpose |
+|---|---|---|
+| PUT | `/api/requests/{id}/accept` | The donor accepts a pending request on their own listing |
+| PUT | `/api/requests/{id}/decline` | The donor declines a pending request |
+| GET | `/api/requests/{id}/handover` | Chat thread and revealed location of an accepted request (its seeker or donor only) |
+
+Accepting runs in one `SaveChangesAsync`, so it commits fully or not at all:
+1. The listing moves Requested to Reserved (`ListingStateMachine`; 409 if it cannot).
+2. The request becomes Accepted and every other pending request on the listing becomes Declined.
+3. A `ChatThread` is created for the accepted request.
+
+Declining the last pending request returns the listing to Available.
+
+What the seeker sees after acceptance comes from the handover strategy (`HandoverStrategyFactory`): Pickup shows the donor's address, PartnerPharmacy shows the pharmacy, InPerson shows nothing and the two agree in chat.
+
+Assumptions to confirm with the team:
+- The listing is reserved as a whole; the request quantity is informational (no partial donations).
+- Notifications to the seeker (accepted or declined) belong to BE3.
+- Two donors' clicks at the same moment are not guarded by a row version yet.
+
+## Chat thread (shared with BE3)
+`ChatThread` (ENT-016) is created here. `ConsultationId` is a plain nullable column for now. BE3 should add the foreign key to `Consultations` when that table exists (a check constraint already requires exactly one of `DonationRequestId` or `ConsultationId`). The chat hub and `ChatMessage` come in BE2-10.

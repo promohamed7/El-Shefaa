@@ -7,6 +7,7 @@ using Shefaa.Services.Common;
 using Shefaa.Services.Contracts;
 using Shefaa.Services.Listings.State;
 using Shefaa.Services.Listings;
+using Shefaa.Services.Listings.Handover;
 
 namespace Shefaa.Services.Requests;
 
@@ -35,6 +36,18 @@ public interface IRequestService
 
     /// <summary>The requests on one of the donor's own listings.</summary>
     Task<IReadOnlyList<IncomingRequestDto>> ListForListingAsync(string donorId, int listingId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The donor accepts a pending request. In one transaction: the listing is reserved, the other pending
+    /// requests are declined and a chat thread opens (FR-025).
+    /// </summary>
+    Task<AcceptedRequestDto> AcceptAsync(string donorId, int requestId, CancellationToken ct = default);
+
+    /// <summary>The donor declines a pending request. If none is left pending, the listing becomes Available again.</summary>
+    Task DeclineAsync(string donorId, int requestId, CancellationToken ct = default);
+
+    /// <summary>Chat thread and the location revealed by the handover method. Only for an accepted request, and only its seeker or donor.</summary>
+    Task<HandoverInfoDto> GetHandoverAsync(string userId, int requestId, CancellationToken ct = default);
 }
 
 /// <inheritdoc />
@@ -42,6 +55,7 @@ public class RequestService(
     IUnitOfWork uow,
     UserManager<ApplicationUser> users,
     IFileStorage storage,
+    HandoverStrategyFactory handover,
     RequestOptions options,
     TimeProvider time) : IRequestService
 {
@@ -223,6 +237,102 @@ public class RequestService(
             _ => "image/jpeg",
         };
         return new PrescriptionFile(stream, type);
+    }
+    /// <inheritdoc />
+    public async Task<AcceptedRequestDto> AcceptAsync(string donorId, int requestId, CancellationToken ct = default)
+    {
+        var request = await uow.Repository<DonationRequest>().Query()
+                          .Include(r => r.Listing)
+                          .FirstOrDefaultAsync(r => r.Id == requestId && r.Listing!.DonorId == donorId, ct)
+                      ?? throw new NotFoundException("Request not found.");
+
+        if (request.Status != RequestStatus.Pending)
+        {
+            throw new ConflictException("Only a pending request can be accepted.");
+        }
+
+        var listing = request.Listing!;
+
+        // Throws 409 when the listing is not in a state that can be reserved.
+        ListingStateMachine.Transition(listing, ListingStatus.Reserved);
+        request.Status = RequestStatus.Accepted;
+
+        var others = await uow.Repository<DonationRequest>().Query()
+            .Where(r => r.ListingId == listing.Id && r.Id != request.Id && r.Status == RequestStatus.Pending)
+            .ToListAsync(ct);
+        foreach (var other in others)
+        {
+            other.Status = RequestStatus.Declined;
+        }
+
+        var thread = new ChatThread { DonationRequestId = request.Id, CreatedAt = time.GetUtcNow().UtcDateTime };
+        await uow.Repository<ChatThread>().AddAsync(thread, ct);
+
+        // One save: reserve, accept, decline the others and open the chat all commit together or not at all.
+        await uow.SaveChangesAsync(ct);
+
+        return new AcceptedRequestDto(request.Id, listing.Id, thread.Id, others.Count);
+    }
+
+    /// <inheritdoc />
+    public async Task DeclineAsync(string donorId, int requestId, CancellationToken ct = default)
+    {
+        var request = await uow.Repository<DonationRequest>().Query()
+                          .Include(r => r.Listing)
+                          .FirstOrDefaultAsync(r => r.Id == requestId && r.Listing!.DonorId == donorId, ct)
+                      ?? throw new NotFoundException("Request not found.");
+
+        if (request.Status != RequestStatus.Pending)
+        {
+            throw new ConflictException("Only a pending request can be declined.");
+        }
+
+        request.Status = RequestStatus.Declined;
+
+        var listing = request.Listing!;
+        var otherPending = await uow.Repository<DonationRequest>().Query()
+            .AnyAsync(r => r.ListingId == listing.Id && r.Id != request.Id && r.Status == RequestStatus.Pending, ct);
+
+        if (listing.Status == ListingStatus.Requested && !otherPending)
+        {
+            ListingStateMachine.Transition(listing, ListingStatus.Available);
+        }
+
+        await uow.SaveChangesAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<HandoverInfoDto> GetHandoverAsync(string userId, int requestId, CancellationToken ct = default)
+    {
+        var request = await uow.Repository<DonationRequest>().Query()
+                          .Include(r => r.Listing)
+                          .FirstOrDefaultAsync(r => r.Id == requestId && (r.SeekerId == userId || r.Listing!.DonorId == userId), ct)
+                      ?? throw new NotFoundException("Request not found.");
+
+        if (request.Status != RequestStatus.Accepted)
+        {
+            throw new ConflictException("The request has not been accepted.");
+        }
+
+        var listing = request.Listing!;
+        var thread = await uow.Repository<ChatThread>().Query()
+                         .FirstOrDefaultAsync(t => t.DonationRequestId == requestId, ct)
+                     ?? throw new NotFoundException("Chat not found.");
+
+        PartnerProfile? partner = null;
+        if (listing.PartnerId is not null)
+        {
+            partner = await uow.Repository<PartnerProfile>().GetByIdAsync(listing.PartnerId.Value, ct);
+        }
+
+        var revealed = handover.For(listing.HandoverMethod).LocationForSeeker(listing, partner);
+
+        return new HandoverInfoDto(
+            requestId,
+            listing.Id,
+            thread.Id,
+            listing.HandoverMethod,
+            revealed is null ? null : new RevealedLocationDto(revealed.Description, revealed.Lat, revealed.Lng));
     }
 
     /// <inheritdoc />

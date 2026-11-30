@@ -83,6 +83,31 @@ public class RequestsController(IRequestService requests) : ApiControllerBase
         var file = await requests.GetPrescriptionAsync(CurrentUserId, id, ct);
         return File(file.Content, file.ContentType);
     }
+
+    /// <summary>
+    /// The donor accepts a pending request on their own listing. The listing is reserved, the other pending
+    /// requests are declined and a chat opens, all in one transaction. Returns 409 when it cannot be accepted.
+    /// </summary>
+    [HttpPut("api/requests/{id:int}/accept")]
+    public async Task<ActionResult<AcceptedRequestDto>> Accept(int id, CancellationToken ct) =>
+        Ok(await requests.AcceptAsync(CurrentUserId, id, ct));
+
+    /// <summary>The donor declines a pending request on their own listing. Returns 409 when it is not pending.</summary>
+    [HttpPut("api/requests/{id:int}/decline")]
+    public async Task<IActionResult> Decline(int id, CancellationToken ct)
+    {
+        await requests.DeclineAsync(CurrentUserId, id, ct);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Handover details of an accepted request: the chat thread and the location the handover method reveals
+    /// (Pickup: the donor's address; PartnerPharmacy: the pharmacy; InPerson: none, agree in chat).
+    /// Only the seeker and the donor can read it.
+    /// </summary>
+    [HttpGet("api/requests/{id:int}/handover")]
+    public async Task<ActionResult<HandoverInfoDto>> Handover(int id, CancellationToken ct) =>
+        Ok(await requests.GetHandoverAsync(CurrentUserId, id, ct));
 }
 
 /// <summary>Multipart form for a donation request.</summary>

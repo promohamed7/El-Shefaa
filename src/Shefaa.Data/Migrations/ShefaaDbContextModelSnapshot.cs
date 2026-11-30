@@ -345,6 +345,39 @@ namespace Shefaa.Data.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("Shefaa.Core.Entities.ChatThread", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ConsultationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DonationRequestId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsultationId")
+                        .IsUnique()
+                        .HasFilter("[ConsultationId] IS NOT NULL");
+
+                    b.HasIndex("DonationRequestId")
+                        .IsUnique()
+                        .HasFilter("[DonationRequestId] IS NOT NULL");
+
+                    b.ToTable("ChatThreads", t =>
+                        {
+                            t.HasCheckConstraint("CK_ChatThreads_Owner", "([DonationRequestId] IS NOT NULL AND [ConsultationId] IS NULL) OR ([DonationRequestId] IS NULL AND [ConsultationId] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Shefaa.Core.Entities.Dependent", b =>
                 {
                     b.Property<int>("Id")
@@ -950,6 +983,16 @@ namespace Shefaa.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("ActiveIngredient");
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.ChatThread", b =>
+                {
+                    b.HasOne("Shefaa.Core.Entities.DonationRequest", "DonationRequest")
+                        .WithMany()
+                        .HasForeignKey("DonationRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DonationRequest");
                 });
 
             modelBuilder.Entity("Shefaa.Core.Entities.Dependent", b =>

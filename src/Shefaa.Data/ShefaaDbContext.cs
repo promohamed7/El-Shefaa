@@ -49,6 +49,9 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
     // ---- BE2: donation requests ----
     public DbSet<DonationRequest> DonationRequests => Set<DonationRequest>();
 
+    // ---- BE2: chat ----
+    public DbSet<ChatThread> ChatThreads => Set<ChatThread>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -245,6 +248,16 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SeekerId).OnDelete(DeleteBehavior.NoAction);
             e.HasOne<Dependent>().WithMany().HasForeignKey(x => x.DependentId).OnDelete(DeleteBehavior.NoAction);
             e.ToTable(t => t.HasCheckConstraint("CK_DonationRequests_Quantity", "[Quantity] > 0"));
+        });
+
+        // ---- BE2: chat thread (ENT-016) ----
+        b.Entity<ChatThread>(e =>
+        {
+            e.HasIndex(x => x.DonationRequestId).IsUnique().HasFilter("[DonationRequestId] IS NOT NULL");
+            e.HasIndex(x => x.ConsultationId).IsUnique().HasFilter("[ConsultationId] IS NOT NULL");
+            e.HasOne(x => x.DonationRequest).WithMany().HasForeignKey(x => x.DonationRequestId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("CK_ChatThreads_Owner",
+                "([DonationRequestId] IS NOT NULL AND [ConsultationId] IS NULL) OR ([DonationRequestId] IS NULL AND [ConsultationId] IS NOT NULL)"));
         });
     }
 }

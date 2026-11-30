@@ -33,3 +33,17 @@ public record IncomingRequestDto(
 
 /// <summary>A stored prescription photo, ready to be sent back.</summary>
 public record PrescriptionFile(Stream Content, string ContentType);
+
+/// <summary>A place revealed to the seeker after acceptance.</summary>
+public record RevealedLocationDto(string Description, double Lat, double Lng);
+
+/// <summary>Result of accepting a request (BE2-09).</summary>
+public record AcceptedRequestDto(int RequestId, int ListingId, int ChatThreadId, int DeclinedOthers);
+
+/// <summary>Where and how the handover happens, for an accepted request (FR-015, FR-025).</summary>
+public record HandoverInfoDto(
+    int RequestId,
+    int ListingId,
+    int ChatThreadId,
+    HandoverMethod Method,
+    RevealedLocationDto? Location);
