@@ -119,6 +119,7 @@ public class ListingsController(IListingService listings) : ApiControllerBase
     /// <param name="sort">Newest (default), Nearest (needs lat and lng) or ExpirySoonest.</param>
     /// <param name="page">Page number, starting at 1.</param>
     /// <param name="pageSize">Items per page (1 to 50).</param>
+    /// <param name="equipmentTypeId">Only equipment of this type (for example wheelchairs).</param>
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<PublicListingDto>>> Search(
         [FromQuery] string? query,
@@ -130,9 +131,10 @@ public class ListingsController(IListingService listings) : ApiControllerBase
         CancellationToken ct,
         [FromQuery] ListingSort sort = ListingSort.Newest,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20) =>
+        [FromQuery] int pageSize = 20,
+        [FromQuery] int? equipmentTypeId = null) =>
         Ok(await listings.SearchAsync(
-            new SearchListingsRequest(query, categoryId, listingType, lat, lng, radiusKm, sort, page, pageSize), ct));
+            new SearchListingsRequest(query, categoryId, listingType, lat, lng, radiusKm, sort, page, pageSize, equipmentTypeId), ct));
 
     /// <summary>
     /// Uploads a photo for the caller's listing (JPEG, PNG or WebP, up to 5 MB, at most 5 photos).

@@ -322,6 +322,11 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafet
             query = query.Where(l => l.Medicine != null && l.Medicine.CategoryId == request.CategoryId);
         }
 
+        if (request.EquipmentTypeId is not null)
+        {
+            query = query.Where(l => l.EquipmentTypeId == request.EquipmentTypeId);
+        }
+
         var term = request.Query?.Trim();
         if (!string.IsNullOrEmpty(term))
         {

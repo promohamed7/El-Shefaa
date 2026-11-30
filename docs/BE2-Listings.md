@@ -97,3 +97,6 @@ Use `HandoverStrategyFactory.For(method).LocationForSeeker(listing, partner)`.
 - A medicine listing needs at least two photos to appear (FR-009). Equipment listings have no such rule.
 - With a position, SQL first narrows by a bounding box and the real distance is measured in memory (`GeoMath`). Index `(Status, LocationLat, LocationLng)` (migration `AddListingSearchIndex`) supports this. Distance search looks at the 1000 newest candidates; move to SQL Server `geography` if the data grows much larger.
 - A donor also sees their own listings in search; blocking requests on one's own listing comes in BE2-08.
+
+## Equipment listings (BE2-11)
+Equipment listings use the same endpoints as medicine (`listingType: "Equipment"`, `equipmentTypeId`, no expiry date, no medicine rules). Search matches the equipment name, and `listingType=Equipment` and `equipmentTypeId=` narrow it down. Equipment listings do not need two photos (that rule is for medicine only). Types come from `GET /api/catalog/equipment-types`.

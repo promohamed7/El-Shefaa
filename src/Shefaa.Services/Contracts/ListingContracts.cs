@@ -98,4 +98,5 @@ public record SearchListingsRequest(
     double? RadiusKm,
     ListingSort Sort,
     int Page,
-    int PageSize);
+    int PageSize,
+    int? EquipmentTypeId = null);
