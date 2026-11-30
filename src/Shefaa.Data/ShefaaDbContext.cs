@@ -51,6 +51,7 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
 
     // ---- BE2: chat ----
     public DbSet<ChatThread> ChatThreads => Set<ChatThread>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -258,6 +259,16 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasOne(x => x.DonationRequest).WithMany().HasForeignKey(x => x.DonationRequestId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("CK_ChatThreads_Owner",
                 "([DonationRequestId] IS NOT NULL AND [ConsultationId] IS NULL) OR ([DonationRequestId] IS NULL AND [ConsultationId] IS NOT NULL)"));
+        });
+
+        // ---- BE2: chat message (ENT-017) ----
+        b.Entity<ChatMessage>(e =>
+        {
+            e.Property(x => x.SenderId).HasMaxLength(450);
+            e.Property(x => x.Content).HasMaxLength(2000).IsRequired();
+            e.HasIndex(x => new { x.ThreadId, x.Id });
+            e.HasOne(x => x.Thread).WithMany().HasForeignKey(x => x.ThreadId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SenderId).OnDelete(DeleteBehavior.NoAction);
         });
     }
 }

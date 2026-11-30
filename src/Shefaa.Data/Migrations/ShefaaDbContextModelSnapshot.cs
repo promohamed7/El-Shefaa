@@ -345,6 +345,39 @@ namespace Shefaa.Data.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("Shefaa.Core.Entities.ChatMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("SenderId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ThreadId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderId");
+
+                    b.HasIndex("ThreadId", "Id");
+
+                    b.ToTable("ChatMessages");
+                });
+
             modelBuilder.Entity("Shefaa.Core.Entities.ChatThread", b =>
                 {
                     b.Property<int>("Id")
@@ -983,6 +1016,23 @@ namespace Shefaa.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("ActiveIngredient");
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.ChatMessage", b =>
+                {
+                    b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Shefaa.Core.Entities.ChatThread", "Thread")
+                        .WithMany()
+                        .HasForeignKey("ThreadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Thread");
                 });
 
             modelBuilder.Entity("Shefaa.Core.Entities.ChatThread", b =>
