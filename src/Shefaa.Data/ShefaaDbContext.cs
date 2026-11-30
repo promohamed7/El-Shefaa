@@ -46,6 +46,9 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
 
     public DbSet<ListingImage> ListingImages => Set<ListingImage>();
 
+    // ---- BE2: donation requests ----
+    public DbSet<DonationRequest> DonationRequests => Set<DonationRequest>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -225,6 +228,23 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.Property(x => x.ImageType).HasConversion<string>().HasMaxLength(16);
             e.HasOne(x => x.Listing).WithMany(l => l.Images)
                 .HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---- BE2: donation requests (ENT-012) ----
+        b.Entity<DonationRequest>(e =>
+        {
+            e.Property(x => x.SeekerId).HasMaxLength(450);
+            e.Property(x => x.Message).HasMaxLength(1000);
+            e.Property(x => x.PrescriptionUrl).HasMaxLength(2048);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.HasIndex(x => new { x.ListingId, x.Status });
+            e.HasIndex(x => new { x.SeekerId, x.Status });
+            // A seeker can have only one pending request per listing.
+            e.HasIndex(x => new { x.ListingId, x.SeekerId }).IsUnique().HasFilter("[Status] = 'Pending'");
+            e.HasOne(x => x.Listing).WithMany().HasForeignKey(x => x.ListingId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SeekerId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<Dependent>().WithMany().HasForeignKey(x => x.DependentId).OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t => t.HasCheckConstraint("CK_DonationRequests_Quantity", "[Quantity] > 0"));
         });
     }
 }

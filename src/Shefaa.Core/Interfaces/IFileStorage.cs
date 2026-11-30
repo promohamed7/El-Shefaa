@@ -11,4 +11,13 @@ public interface IFileStorage
 
     /// <summary>Deletes the file behind a URL returned by <see cref="SaveAsync"/>. Missing files are ignored.</summary>
     Task DeleteAsync(string url, CancellationToken ct = default);
+
+    /// <summary>Saves a private file (for example a prescription) and returns its storage key. Never served from /api/files.</summary>
+    Task<string> SavePrivateAsync(Stream content, string extension, CancellationToken ct = default);
+
+    /// <summary>Opens a private file by key, or returns null when it does not exist.</summary>
+    Task<Stream?> OpenPrivateReadAsync(string key, CancellationToken ct = default);
+
+    /// <summary>Deletes a private file. Missing files are ignored.</summary>
+    Task DeletePrivateAsync(string key, CancellationToken ct = default);
 }
