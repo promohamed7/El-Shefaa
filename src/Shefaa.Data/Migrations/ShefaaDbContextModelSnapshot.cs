@@ -785,6 +785,71 @@ namespace Shefaa.Data.Migrations
                     b.ToTable("MedicineIngredients");
                 });
 
+            modelBuilder.Entity("Shefaa.Core.Entities.MedicineNeed", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Governorate")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<double?>("LocationLat")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("LocationLng")
+                        .HasColumnType("float");
+
+                    b.Property<int>("MedicineId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RadiusKm")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SeekerId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Urgency")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MedicineId", "Status");
+
+                    b.HasIndex("SeekerId", "MedicineId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'Active'");
+
+                    b.HasIndex("SeekerId", "Status");
+
+                    b.ToTable("MedicineNeeds", t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicineNeeds_Lat", "[LocationLat] IS NULL OR [LocationLat] BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("CK_MedicineNeeds_Lng", "[LocationLng] IS NULL OR [LocationLng] BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("CK_MedicineNeeds_Location", "([LocationLat] IS NULL AND [LocationLng] IS NULL) OR ([LocationLat] IS NOT NULL AND [LocationLng] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MedicineNeeds_Radius", "[RadiusKm] IS NULL OR ([LocationLat] IS NOT NULL AND [RadiusKm] BETWEEN 1 AND 500)");
+                        });
+                });
+
             modelBuilder.Entity("Shefaa.Core.Entities.PartnerProfile", b =>
                 {
                     b.Property<int>("Id")
@@ -1164,6 +1229,23 @@ namespace Shefaa.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("ActiveIngredient");
+
+                    b.Navigation("Medicine");
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.MedicineNeed", b =>
+                {
+                    b.HasOne("Shefaa.Core.Entities.Medicine", "Medicine")
+                        .WithMany()
+                        .HasForeignKey("MedicineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SeekerId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
 
                     b.Navigation("Medicine");
                 });

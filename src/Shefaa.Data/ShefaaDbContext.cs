@@ -53,6 +53,9 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
     public DbSet<ChatThread> ChatThreads => Set<ChatThread>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
+    // ---- BE2: medicine needs ----
+    public DbSet<MedicineNeed> MedicineNeeds => Set<MedicineNeed>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -271,6 +274,29 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasIndex(x => new { x.ThreadId, x.Id });
             e.HasOne(x => x.Thread).WithMany().HasForeignKey(x => x.ThreadId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SenderId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // ---- BE2: medicine needs (ENT-013) ----
+        b.Entity<MedicineNeed>(e =>
+        {
+            e.Property(x => x.SeekerId).HasMaxLength(450);
+            e.Property(x => x.Urgency).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Governorate).HasMaxLength(100).IsRequired();
+            e.HasIndex(x => new { x.MedicineId, x.Status });
+            e.HasIndex(x => new { x.SeekerId, x.Status });
+            // One active need per seeker and medicine.
+            e.HasIndex(x => new { x.SeekerId, x.MedicineId }).IsUnique().HasFilter("[Status] = 'Active'");
+            e.HasOne(x => x.Medicine).WithMany().HasForeignKey(x => x.MedicineId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SeekerId).OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_MedicineNeeds_Location",
+                    "([LocationLat] IS NULL AND [LocationLng] IS NULL) OR ([LocationLat] IS NOT NULL AND [LocationLng] IS NOT NULL)");
+                t.HasCheckConstraint("CK_MedicineNeeds_Lat", "[LocationLat] IS NULL OR [LocationLat] BETWEEN -90 AND 90");
+                t.HasCheckConstraint("CK_MedicineNeeds_Lng", "[LocationLng] IS NULL OR [LocationLng] BETWEEN -180 AND 180");
+                t.HasCheckConstraint("CK_MedicineNeeds_Radius", "[RadiusKm] IS NULL OR ([LocationLat] IS NOT NULL AND [RadiusKm] BETWEEN 1 AND 500)");
+            });
         });
     }
 }
