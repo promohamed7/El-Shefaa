@@ -46,4 +46,5 @@ public record HandoverInfoDto(
     int ListingId,
     int ChatThreadId,
     HandoverMethod Method,
-    RevealedLocationDto? Location);
+    RevealedLocationDto? Location,
+    string? Code = null);

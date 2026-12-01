@@ -223,6 +223,8 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
                 t.HasCheckConstraint("CK_DonationListings_Quantity", "[Quantity] > 0");
                 t.HasCheckConstraint("CK_DonationListings_Lat", "[LocationLat] BETWEEN -90 AND 90");
                 t.HasCheckConstraint("CK_DonationListings_Lng", "[LocationLng] BETWEEN -180 AND 180");
+                t.HasCheckConstraint("CK_DonationListings_HandoverCode",
+                                    "[HandoverCode] IS NULL OR [HandoverCode] LIKE '[0-9][0-9][0-9][0-9]'");
             });
         });
 

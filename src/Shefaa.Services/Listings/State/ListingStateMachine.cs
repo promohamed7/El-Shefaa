@@ -41,7 +41,7 @@ internal sealed class ReservedState : ListingState
 {
     public override ListingStatus Status => ListingStatus.Reserved;
     public override IReadOnlyCollection<ListingStatus> Next =>
-        [ListingStatus.AwaitingVerification, ListingStatus.Available, ListingStatus.Cancelled];
+        [ListingStatus.AwaitingVerification, ListingStatus.Completed, ListingStatus.Available, ListingStatus.Cancelled];
 }
 
 internal sealed class AwaitingVerificationState : ListingState
@@ -107,6 +107,8 @@ public static class ListingStateMachine
         else if (target == ListingStatus.Available)
         {
             listing.ReservedAt = null;
+            listing.HandoverCode = null;
+            listing.HandoverFailedAttempts = 0;
         }
 
         listing.Status = target;

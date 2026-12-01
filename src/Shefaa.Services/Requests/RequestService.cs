@@ -8,6 +8,7 @@ using Shefaa.Services.Contracts;
 using Shefaa.Services.Listings.State;
 using Shefaa.Services.Listings;
 using Shefaa.Services.Listings.Handover;
+using System.Security.Cryptography;
 
 namespace Shefaa.Services.Requests;
 
@@ -255,6 +256,8 @@ public class RequestService(
 
         // Throws 409 when the listing is not in a state that can be reserved.
         ListingStateMachine.Transition(listing, ListingStatus.Reserved);
+        listing.HandoverCode = RandomNumberGenerator.GetInt32(0, 10000).ToString("D4");
+        listing.HandoverFailedAttempts = 0;
         request.Status = RequestStatus.Accepted;
 
         var others = await uow.Repository<DonationRequest>().Query()
@@ -328,11 +331,12 @@ public class RequestService(
         var revealed = handover.For(listing.HandoverMethod).LocationForSeeker(listing, partner);
 
         return new HandoverInfoDto(
-            requestId,
-            listing.Id,
-            thread.Id,
-            listing.HandoverMethod,
-            revealed is null ? null : new RevealedLocationDto(revealed.Description, revealed.Lat, revealed.Lng));
+             requestId,
+             listing.Id,
+             thread.Id,
+             listing.HandoverMethod,
+             revealed is null ? null : new RevealedLocationDto(revealed.Description, revealed.Lat, revealed.Lng),
+             request.SeekerId == userId ? listing.HandoverCode : null);
     }
 
     /// <inheritdoc />

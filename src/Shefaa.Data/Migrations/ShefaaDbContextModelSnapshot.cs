@@ -512,6 +512,9 @@ namespace Shefaa.Data.Migrations
                         .HasMaxLength(4)
                         .HasColumnType("nvarchar(4)");
 
+                    b.Property<int>("HandoverFailedAttempts")
+                        .HasColumnType("int");
+
                     b.Property<string>("HandoverMethod")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -571,6 +574,8 @@ namespace Shefaa.Data.Migrations
 
                     b.ToTable("DonationListings", t =>
                         {
+                            t.HasCheckConstraint("CK_DonationListings_HandoverCode", "[HandoverCode] IS NULL OR [HandoverCode] LIKE '[0-9][0-9][0-9][0-9]'");
+
                             t.HasCheckConstraint("CK_DonationListings_Item", "([ListingType] = 'Medicine' AND [MedicineId] IS NOT NULL AND [EquipmentTypeId] IS NULL) OR ([ListingType] = 'Equipment' AND [EquipmentTypeId] IS NOT NULL AND [MedicineId] IS NULL)");
 
                             t.HasCheckConstraint("CK_DonationListings_Lat", "[LocationLat] BETWEEN -90 AND 90");

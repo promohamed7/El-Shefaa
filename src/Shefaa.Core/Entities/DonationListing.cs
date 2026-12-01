@@ -55,6 +55,10 @@ public class DonationListing : IEntity
     /// <summary>4-digit handover confirmation code (FR-027).</summary>
     public string? HandoverCode { get; set; }
 
+
+    /// <summary>Wrong codes entered so far. After 5 the handover is locked (FR-027).</summary>
+    public int HandoverFailedAttempts { get; set; }
+
     /// <summary>When the listing was reserved, used for the reservation timeout (FR-028).</summary>
     public DateTime? ReservedAt { get; set; }
 
