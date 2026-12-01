@@ -16,6 +16,8 @@ using Shefaa.Data.Seed;
 using Shefaa.Services;
 using Shefaa.Services.Auth;
 using Shefaa.API.Hubs;
+using Shefaa.API.Ocr;
+using Shefaa.Services.Ocr;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -85,6 +87,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization();
 
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<IImageTextReader, TesseractTextReader>();
 
 // Rate limiting for sign-in and password recovery: 5 attempts per IP every 15 minutes (brute-force protection).
 builder.Services.AddRateLimiter(options =>
