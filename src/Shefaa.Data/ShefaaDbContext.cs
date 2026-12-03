@@ -61,6 +61,9 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
 
     public DbSet<ConsultationAttachment> ConsultationAttachments => Set<ConsultationAttachment>();
 
+    // ---- BE3: notifications ----
+    public DbSet<Notification> Notifications => Set<Notification>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -326,6 +329,19 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
             e.HasOne(x => x.Consultation).WithMany(c => c.Attachments)
                 .HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---- BE3: notifications ----
+        b.Entity<Notification>(e =>
+        {
+            e.Property(x => x.UserId).HasMaxLength(450);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Body).HasMaxLength(1000).IsRequired();
+            e.Property(x => x.Link).HasMaxLength(300);
+            // The list and the unread badge read by user, newest first.
+            e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

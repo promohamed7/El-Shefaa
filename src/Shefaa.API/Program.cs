@@ -87,6 +87,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization();
 
 builder.Services.AddSignalR();
+// BE3-02: real-time notifications. Registered after AddServicesLayer, so it wins over the NullNotificationPusher fallback.
+builder.Services.AddSingleton<Shefaa.Services.Notifications.INotificationPusher, SignalRNotificationPusher>();
 builder.Services.AddSingleton<IImageTextReader, TesseractTextReader>();
 
 // Rate limiting for sign-in and password recovery: 5 attempts per IP every 15 minutes (brute-force protection).
@@ -160,5 +162,6 @@ app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat");
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();

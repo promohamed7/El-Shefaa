@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Shefaa.Services.Admin;
 using Shefaa.Services.Audit;
@@ -21,6 +22,7 @@ using Shefaa.Services.Handovers;
 using Shefaa.Services.Needs;
 using Shefaa.Services.Ocr;
 using Shefaa.Services.Consultations;
+using Shefaa.Services.Notifications;
 
 namespace Shefaa.Services;
 
@@ -68,6 +70,10 @@ public static class DependencyInjection
 
         // ---- BE3: care and notifications ----
         services.AddScoped<IConsultationService, ConsultationService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<INotificationDispatcher, InAppNotificationDispatcher>();
+        services.TryAddSingleton<INotificationPusher, NullNotificationPusher>();
+        services.AddScoped<IDonationNotifications, DonationNotifications>();
 
         // SMS: Twilio when Twilio:AccountSid is set, otherwise log the message (development only).
         var twilio = configuration.GetSection("Twilio").Get<TwilioOptions>() ?? new TwilioOptions();
