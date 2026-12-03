@@ -91,6 +91,17 @@ public class ConsultationsController(IConsultationService consultations) : ApiCo
         return NoContent();
     }
 
+    /// <summary>
+    /// Lets the doctor in charge read the caller's health profile for this consultation only, or stops it.
+    /// Sharing is off by default.
+    /// </summary>
+    [HttpPut("{id:int}/health-profile-sharing")]
+    public async Task<IActionResult> ShareHealthProfile(int id, [FromBody] ShareHealthProfileRequest request, CancellationToken ct)
+    {
+        await consultations.SetHealthProfileSharingAsync(CurrentUserId, id, request.Share, ct);
+        return NoContent();
+    }
+
     /// <summary>Downloads an attachment. Only the patient and the doctors who may see the consultation get it; anyone else gets 404.</summary>
     [HttpGet("{id:int}/attachments/{attachmentId:int}")]
     public async Task<IActionResult> Attachment(int id, int attachmentId, CancellationToken ct)

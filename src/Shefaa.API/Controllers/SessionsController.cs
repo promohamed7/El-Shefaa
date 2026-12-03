@@ -75,4 +75,15 @@ public class SessionsController(ISessionService sessions) : ApiControllerBase
         await sessions.CancelAsync(CurrentUserId, consultationId, ct);
         return NoContent();
     }
+
+    /// <summary>
+    /// The doctor completes a booked session with a summary for the patient (up to 4000 characters). The session chat
+    /// becomes read-only and the patient is notified.
+    /// </summary>
+    [HttpPut("api/doctor/consultations/{consultationId:int}/complete")]
+    public async Task<IActionResult> Complete(int consultationId, [FromBody] CompleteSessionRequest request, CancellationToken ct)
+    {
+        await sessions.CompleteAsync(CurrentUserId, consultationId, request.Summary, ct);
+        return NoContent();
+    }
 }

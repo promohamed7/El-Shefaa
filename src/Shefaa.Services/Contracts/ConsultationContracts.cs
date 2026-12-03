@@ -23,7 +23,10 @@ public record CreateConsultationResult(
     string? EmergencyMessage,
     IReadOnlyList<string> WarningSigns);
 
-/// <summary>A consultation as its patient sees it.</summary>
+/// <summary>
+/// A consultation as its patient sees it. <paramref name="ThreadId"/> is the session chat (BE3-05): join it on
+/// /hubs/chat. <paramref name="ScheduledAt"/> is set for sessions.
+/// </summary>
 public record ConsultationDto(
     int Id,
     ConsultationKind Kind,
@@ -35,10 +38,14 @@ public record ConsultationDto(
     int? DependentId,
     ConsultationStatus Status,
     DateTime CreatedAt,
+    DateTime? ScheduledAt,
+    string? DoctorId,
+    string? DoctorName,
+    bool ShareHealthProfile,
+    string? Summary,
+    int? ThreadId,
     IReadOnlyList<AttachmentDto> Attachments,
-    string? DoctorId = null,
-    string? DoctorName = null,
-    IReadOnlyList<AnswerDto>? Answers = null);
+    IReadOnlyList<AnswerDto> Answers);
 
 /// <summary>A doctor's answer to a question.</summary>
 public record AnswerDto(int Id, string DoctorId, string DoctorName, string Content, DateTime CreatedAt);
@@ -68,7 +75,7 @@ public record DoctorQueueItemDto(
     int AttachmentCount,
     DateTime CreatedAt);
 
-/// <summary>A consultation as a doctor sees it.</summary>
+/// <summary>A consultation as a doctor sees it. The patient is "Anonymous" when they asked so.</summary>
 public record DoctorConsultationDto(
     int Id,
     ConsultationKind Kind,
@@ -79,6 +86,10 @@ public record DoctorConsultationDto(
     bool IsEmergency,
     ConsultationStatus Status,
     DateTime CreatedAt,
+    DateTime? ScheduledAt,
+    bool HealthProfileShared,
+    string? Summary,
+    int? ThreadId,
     IReadOnlyList<AttachmentDto> Attachments,
     IReadOnlyList<AnswerDto> Answers);
 
@@ -119,3 +130,14 @@ public record BookSessionRequest(
 
 /// <summary>Result of booking. Show <paramref name="EmergencyMessage"/> first when <paramref name="IsEmergency"/> is true.</summary>
 public record BookSessionResult(int ConsultationId, int SlotId, DateTime StartsAt, DateTime EndsAt, bool IsEmergency, string? EmergencyMessage);
+
+// ---- Session chat, summary and health profile sharing (BE3-05) ----
+
+/// <summary>The doctor completes a session with a summary for the patient.</summary>
+public record CompleteSessionRequest(string Summary);
+
+/// <summary>The patient turns health profile sharing on or off for one consultation.</summary>
+public record ShareHealthProfileRequest(bool Share);
+
+/// <summary>The patient's health profile as the doctor in charge sees it, when shared.</summary>
+public record SharedHealthProfileDto(string? BloodType, string? ChronicConditions, string? CurrentMedications);

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Shefaa.Core.Entities;
 using Shefaa.Core.Enums;
@@ -8,10 +8,13 @@ using Shefaa.Services.Contracts;
 
 namespace Shefaa.Services.Chat;
 
-/// <summary>Chat for accepted donation requests: who may enter, history and sending (BE2-10).</summary>
+/// <summary>Chat for accepted donation requests (BE2-10) and booked consultation sessions (BE3-05): who may enter, history and sending.</summary>
 public interface IChatService
 {
-    /// <summary>True when the user is the seeker or the donor of the accepted request behind the thread.</summary>
+    /// <summary>
+    /// True when the user is the seeker or the donor of the accepted request behind the thread, or the patient or the
+    /// doctor of the booked or completed session behind it.
+    /// </summary>
     Task<bool> CanAccessAsync(string userId, int threadId, CancellationToken ct = default);
 
     Task<IReadOnlyList<ChatThreadDto>> ListMyThreadsAsync(string userId, CancellationToken ct = default);
@@ -29,16 +32,24 @@ public class ChatService(IUnitOfWork uow, UserManager<ApplicationUser> users, Ti
     private const int MaxLength = 2000;
     private const int MaxPage = 100;
 
-    // Only accepted requests have a usable chat. Consultation threads (BE3) will get their own rule.
+    // Only accepted requests have a usable donation chat.
     private IQueryable<ChatThread> AccessibleThreads(string userId) =>
         uow.Repository<ChatThread>().Query().Where(t =>
             t.DonationRequest != null
             && t.DonationRequest.Status == RequestStatus.Accepted
             && (t.DonationRequest.SeekerId == userId || t.DonationRequest.Listing!.DonorId == userId));
 
+    // BE3-05: a session chat is open to its patient and doctor while the session is booked, and readable after it is completed.
+    private IQueryable<ChatThread> SessionThreads(string userId) =>
+        uow.Repository<ChatThread>().Query().Where(t =>
+            t.Consultation != null
+            && (t.Consultation.Status == ConsultationStatus.Booked || t.Consultation.Status == ConsultationStatus.Completed)
+            && (t.Consultation.PatientId == userId || t.Consultation.DoctorId == userId));
+
     /// <inheritdoc />
-    public Task<bool> CanAccessAsync(string userId, int threadId, CancellationToken ct = default)
-        => AccessibleThreads(userId).AnyAsync(t => t.Id == threadId, ct);
+    public async Task<bool> CanAccessAsync(string userId, int threadId, CancellationToken ct = default)
+        => await AccessibleThreads(userId).AnyAsync(t => t.Id == threadId, ct)
+           || await SessionThreads(userId).AnyAsync(t => t.Id == threadId, ct);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatThreadDto>> ListMyThreadsAsync(string userId, CancellationToken ct = default)
@@ -93,6 +104,14 @@ public class ChatService(IUnitOfWork uow, UserManager<ApplicationUser> users, Ti
     public async Task<ChatMessageDto> SendAsync(string userId, int threadId, string content, CancellationToken ct = default)
     {
         await EnsureAccessAsync(userId, threadId, ct);
+
+        // BE3-05: a completed session keeps its history but takes no new messages.
+        var sessionEnded = await uow.Repository<ChatThread>().Query()
+            .AnyAsync(t => t.Id == threadId && t.Consultation != null && t.Consultation.Status != ConsultationStatus.Booked, ct);
+        if (sessionEnded)
+        {
+            throw new BusinessRuleException("This session has ended. The chat is read-only.");
+        }
 
         var text = InputSanitizer.Clean(content)?.Trim();
         if (string.IsNullOrEmpty(text))

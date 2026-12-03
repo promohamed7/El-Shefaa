@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Shefaa.Services.Chat;
@@ -7,7 +7,7 @@ using Shefaa.Services.Common;
 namespace Shefaa.API.Hubs;
 
 /// <summary>
-/// Real-time chat for accepted donation requests (BE2-10, FR-026). Clients connect to /hubs/chat with the access token,
+/// Real-time chat for accepted donation requests (BE2-10, FR-026) and booked consultation sessions (BE3-05). Clients connect to /hubs/chat with the access token,
 /// call JoinThread, then SendMessage; everyone in the thread receives "ReceiveMessage".
 /// </summary>
 [Authorize]

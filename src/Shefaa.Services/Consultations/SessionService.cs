@@ -33,6 +33,12 @@ public interface ISessionService
 
     /// <summary>The patient or the doctor cancels a booked session before it starts. The slot becomes free again and the other side is notified.</summary>
     Task CancelAsync(string userId, int consultationId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The doctor completes a booked session with a summary for the patient (BE3-05). The session chat becomes
+    /// read-only and the patient is notified.
+    /// </summary>
+    Task CompleteAsync(string doctorId, int consultationId, string summary, CancellationToken ct = default);
 }
 
 /// <inheritdoc />
@@ -206,7 +212,9 @@ public class SessionService(
 
         slot.IsBooked = true;
         await uow.Repository<Consultation>().AddAsync(consultation, ct);
-        await OnBookedAsync(consultation, ct);
+
+        // BE3-05: the session chat opens with the booking, on BE2's chat hub.
+        await uow.Repository<ChatThread>().AddAsync(new ChatThread { Consultation = consultation, CreatedAt = now }, ct);
 
         // IsBooked is a concurrency token: when two patients book the same slot at once, the second save fails.
         try
@@ -278,6 +286,41 @@ public class SessionService(
             byPatient ? $"/doctor/consultations/{consultation.Id}" : $"/consultations/{consultation.Id}"), ct);
     }
 
-    /// <summary>Extra work staged in the booking save. BE3-05 opens the session chat here.</summary>
-    private Task OnBookedAsync(Consultation consultation, CancellationToken ct) => Task.CompletedTask;
+    /// <inheritdoc />
+    public async Task CompleteAsync(string doctorId, int consultationId, string summary, CancellationToken ct = default)
+    {
+        var text = InputSanitizer.Clean(summary) ?? string.Empty;
+        if (text.Length == 0)
+        {
+            throw new BusinessRuleException("Write a short summary for the patient.");
+        }
+
+        if (text.Length > 4000)
+        {
+            throw new BusinessRuleException("The summary can be at most 4000 characters.");
+        }
+
+        var consultation = await uow.Repository<Consultation>().Query()
+                               .FirstOrDefaultAsync(c => c.Id == consultationId
+                                                         && c.Kind == ConsultationKind.Session
+                                                         && c.DoctorId == doctorId, ct)
+                           ?? throw new NotFoundException("Session not found.");
+
+        if (consultation.Status != ConsultationStatus.Booked)
+        {
+            throw new ConflictException("Only a booked session can be completed.");
+        }
+
+        consultation.Status = ConsultationStatus.Completed;
+        consultation.Summary = text;
+        consultation.ClosedAt = time.GetUtcNow().UtcDateTime;
+        await uow.SaveChangesAsync(ct);
+
+        await notifications.NotifyAsync(new NotificationMessage(
+            consultation.PatientId,
+            NotificationType.SessionCompleted,
+            "Your session summary is ready",
+            $"The doctor completed your session \"{consultation.Title}\" and wrote a summary. You can rate the doctor now.",
+            $"/consultations/{consultation.Id}"), ct);
+    }
 }

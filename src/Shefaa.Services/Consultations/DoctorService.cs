@@ -31,6 +31,12 @@ public interface IDoctorService
     /// </summary>
     Task<AnswerDto> AnswerAsync(string doctorId, int consultationId, string content, CancellationToken ct = default);
 
+    /// <summary>
+    /// The patient's health profile, for the doctor in charge of a consultation the patient shared it on (BE3-05).
+    /// 404 when it is not shared, or the doctor is not in charge.
+    /// </summary>
+    Task<SharedHealthProfileDto> GetSharedHealthProfileAsync(string doctorId, int consultationId, CancellationToken ct = default);
+
     /// <summary>Verified doctors, optionally of one specialty, best rated first.</summary>
     Task<IReadOnlyList<DoctorProfileDto>> ListDoctorsAsync(string? specialty, CancellationToken ct = default);
 
@@ -47,7 +53,6 @@ public class DoctorService(
 {
     private const int MaxPageSize = 50;
     private const int MaxAnswerLength = 4000;
-    private const string Anonymous = "Anonymous";
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<DoctorQueueItemDto>> GetQueueAsync(string doctorId, int page, int pageSize, CancellationToken ct = default)
@@ -79,7 +84,7 @@ public class DoctorService(
             r.Specialty,
             r.Title,
             r.Symptoms,
-            r.IsAnonymous ? Anonymous : names.GetValueOrDefault(r.PatientId, string.Empty),
+            r.IsAnonymous ? ConsultationMapper.Anonymous : names.GetValueOrDefault(r.PatientId, string.Empty),
             r.IsEmergency,
             r.Attachments,
             r.CreatedAt)).ToList();
@@ -177,6 +182,22 @@ public class DoctorService(
     }
 
     /// <inheritdoc />
+    public async Task<SharedHealthProfileDto> GetSharedHealthProfileAsync(string doctorId, int consultationId, CancellationToken ct = default)
+    {
+        var patientId = await uow.Repository<Consultation>().Query()
+                            .Where(c => c.Id == consultationId && c.DoctorId == doctorId && c.ShareHealthProfile)
+                            .Select(c => c.PatientId)
+                            .FirstOrDefaultAsync(ct)
+                        ?? throw new NotFoundException("Health profile not shared.");
+
+        return await uow.Repository<HealthProfile>().Query()
+                   .Where(h => h.UserId == patientId)
+                   .Select(h => new SharedHealthProfileDto(h.BloodType, h.ChronicConditions, h.CurrentMedications))
+                   .FirstOrDefaultAsync(ct)
+               ?? new SharedHealthProfileDto(null, null, null);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<DoctorProfileDto>> ListDoctorsAsync(string? specialty, CancellationToken ct = default)
     {
         var doctors = uow.Repository<DoctorProfile>().Query().Where(d => d.IsVerified);
@@ -205,7 +226,7 @@ public class DoctorService(
         return (await ToProfilesAsync([profile], ct))[0];
     }
 
-    /// <summary>A consultation in the doctor's charge, or an open question of their specialty. 404 otherwise.</summary>
+    /// <summary>A consultation the doctor may see (<see cref="ConsultationMapper.VisibleToDoctor"/>). 404 otherwise.</summary>
     private async Task<Consultation> LoadVisibleAsync(string doctorId, int consultationId, CancellationToken ct)
     {
         var doctor = await DoctorAccess.RequireVerifiedAsync(uow, doctorId, ct);
@@ -213,34 +234,15 @@ public class DoctorService(
         return await uow.Repository<Consultation>().Query()
                    .Include(c => c.Attachments)
                    .Include(c => c.Answers)
-                   .FirstOrDefaultAsync(c => c.Id == consultationId
-                                             && c.PatientId != doctorId
-                                             && (c.DoctorId == doctorId
-                                                 || (c.DoctorId == null
-                                                     && c.Kind == ConsultationKind.Question
-                                                     && c.Status == ConsultationStatus.Open
-                                                     && c.Specialty == doctor.Specialty)), ct)
+                   .Where(c => c.Id == consultationId)
+                   .FirstOrDefaultAsync(ConsultationMapper.VisibleToDoctor(doctorId, doctor.Specialty), ct)
                ?? throw new NotFoundException("Consultation not found.");
     }
 
     private async Task<List<DoctorConsultationDto>> ToDtosAsync(List<Consultation> rows, CancellationToken ct)
     {
-        var ids = rows.Where(c => !c.IsAnonymous).Select(c => c.PatientId)
-            .Concat(rows.SelectMany(c => c.Answers.Select(a => a.DoctorId)));
-        var names = await UserNames.LoadAsync(users, ids, ct);
-
-        return rows.Select(c => new DoctorConsultationDto(
-            c.Id,
-            c.Kind,
-            c.Specialty,
-            c.Title,
-            c.Symptoms,
-            c.IsAnonymous ? Anonymous : names.GetValueOrDefault(c.PatientId, string.Empty),
-            c.IsEmergency,
-            c.Status,
-            c.CreatedAt,
-            c.Attachments.OrderBy(a => a.Id).Select(ConsultationService.ToDto).ToList(),
-            c.Answers.OrderBy(a => a.Id).Select(a => ConsultationService.ToDto(a, names)).ToList())).ToList();
+        var lookups = await ConsultationMapper.LoadLookupsAsync(uow, users, rows, withPatients: true, ct);
+        return rows.Select(c => ConsultationMapper.ToDoctorDto(c, lookups)).ToList();
     }
 
     private async Task<List<DoctorProfileDto>> ToProfilesAsync(List<DoctorProfile> profiles, CancellationToken ct)

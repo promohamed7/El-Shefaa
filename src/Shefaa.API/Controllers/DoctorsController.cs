@@ -63,4 +63,9 @@ public class DoctorsController(IDoctorService doctors) : ApiControllerBase
         var answer = await doctors.AnswerAsync(CurrentUserId, id, request.Content, ct);
         return Created($"api/doctor/consultations/{id}", answer);
     }
+
+    /// <summary>The patient's health profile, when they shared it on this consultation and the caller is the doctor in charge. 404 otherwise.</summary>
+    [HttpGet("api/doctor/consultations/{id:int}/health-profile")]
+    public async Task<ActionResult<SharedHealthProfileDto>> HealthProfile(int id, CancellationToken ct) =>
+        Ok(await doctors.GetSharedHealthProfileAsync(CurrentUserId, id, ct));
 }

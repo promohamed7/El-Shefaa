@@ -490,6 +490,9 @@ namespace Shefaa.Data.Migrations
                     b.Property<DateTime?>("ScheduledAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("ShareHealthProfile")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("SlotId")
                         .HasColumnType("int");
 
@@ -502,6 +505,10 @@ namespace Shefaa.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
 
                     b.Property<string>("Symptoms")
                         .IsRequired()
@@ -1354,10 +1361,17 @@ namespace Shefaa.Data.Migrations
 
             modelBuilder.Entity("Shefaa.Core.Entities.ChatThread", b =>
                 {
+                    b.HasOne("Shefaa.Core.Entities.Consultation", "Consultation")
+                        .WithMany()
+                        .HasForeignKey("ConsultationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Shefaa.Core.Entities.DonationRequest", "DonationRequest")
                         .WithMany()
                         .HasForeignKey("DonationRequestId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Consultation");
 
                     b.Navigation("DonationRequest");
                 });

@@ -140,6 +140,9 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasIndex(x => x.RevieweeId);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ReviewerId).OnDelete(DeleteBehavior.NoAction);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RevieweeId).OnDelete(DeleteBehavior.NoAction);
+            // BE3-03: a patient rates the doctor once per consultation.
+            e.HasIndex(x => x.ConsultationId).IsUnique().HasFilter("[ConsultationId] IS NOT NULL");
+            e.HasOne<Consultation>().WithMany().HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.NoAction);
             e.ToTable(t => t.HasCheckConstraint("CK_Reviews_Rating", "[Rating] BETWEEN 1 AND 5"));
         });
 
@@ -274,6 +277,8 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasIndex(x => x.DonationRequestId).IsUnique().HasFilter("[DonationRequestId] IS NOT NULL");
             e.HasIndex(x => x.ConsultationId).IsUnique().HasFilter("[ConsultationId] IS NOT NULL");
             e.HasOne(x => x.DonationRequest).WithMany().HasForeignKey(x => x.DonationRequestId).OnDelete(DeleteBehavior.Restrict);
+            // BE3-05: the foreign key BE2 left for the consultation table.
+            e.HasOne(x => x.Consultation).WithMany().HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("CK_ChatThreads_Owner",
                 "([DonationRequestId] IS NOT NULL AND [ConsultationId] IS NULL) OR ([DonationRequestId] IS NULL AND [ConsultationId] IS NOT NULL)"));
         });
@@ -319,6 +324,7 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.Property(x => x.Specialty).HasMaxLength(100).IsRequired();
             e.Property(x => x.Title).HasMaxLength(200).IsRequired();
             e.Property(x => x.Symptoms).HasMaxLength(4000).IsRequired();
+            e.Property(x => x.Summary).HasMaxLength(4000);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             e.HasIndex(x => new { x.PatientId, x.Status });
             // The doctor queue reads open questions by specialty, oldest first.
@@ -352,13 +358,6 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasOne(x => x.Consultation).WithMany(c => c.Answers)
                 .HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
-        });
-
-        // BE3-03: a patient rates the doctor once per consultation.
-        b.Entity<Review>(e =>
-        {
-            e.HasIndex(x => x.ConsultationId).IsUnique().HasFilter("[ConsultationId] IS NOT NULL");
-            e.HasOne<Consultation>().WithMany().HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.NoAction);
         });
 
         b.Entity<ConsultationAttachment>(e =>

@@ -49,8 +49,14 @@ public class Consultation : IEntity
     /// <summary>Start time (UTC) of a session, kept after cancellation for the history (BE3-04).</summary>
     public DateTime? ScheduledAt { get; set; }
 
-    /// <summary>When the patient closed the question.</summary>
+    /// <summary>When the question was closed, or the session completed or cancelled.</summary>
     public DateTime? ClosedAt { get; set; }
+
+    /// <summary>The patient lets the doctor in charge read their health profile for this consultation only (BE3-05).</summary>
+    public bool ShareHealthProfile { get; set; }
+
+    /// <summary>The doctor's summary written when a session is completed (BE3-05).</summary>
+    public string? Summary { get; set; }
 
     public List<ConsultationAttachment> Attachments { get; set; } = [];
 

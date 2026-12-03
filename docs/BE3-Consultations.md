@@ -100,3 +100,26 @@ Doctors offer time slots; patients book one as a **session** (a `Consultation` w
 - A doctor cannot book their own slot. Sessions are not anonymous: the doctor sees the patient.
 - Booking notifies the doctor; cancelling notifies the other side.
 - The patient sees sessions in `/api/consultations/mine`; the doctor in `/api/doctor/consultations`.
+
+---
+
+# BE3-05: Session chat, summary and health profile sharing
+
+## Session chat (reuses BE2's chat hub)
+- Booking a session opens a `ChatThread` with `ConsultationId` in the **same save** as the booking. The foreign key BE2 left open (`ChatThread.ConsultationId`) now points to `Consultations` (migration `AddSessionChatAndSharing`).
+- The thread id is in `threadId` of `/api/consultations/mine/{id}` (patient) and `/api/doctor/consultations/{id}` (doctor).
+- The frontend uses the **same** chat component and hub as donations (FE1-08): connect to `/hubs/chat`, `JoinThread(threadId)`, `SendMessage(threadId, text)`, listen for `ReceiveMessage`. REST history: `GET /api/chat/threads/{threadId}/messages`.
+- Changes to BE2's `ChatService` (small and additive):
+  - `CanAccessAsync` also lets in the patient and the doctor of a **Booked** or **Completed** session.
+  - `SendAsync` refuses new messages once the session is no longer booked (completed sessions are read-only; cancelled ones are closed).
+  - `ListMyThreadsAsync` still lists donation chats only, because its DTO is shaped around requests; session chats are reached from the consultation.
+
+## Completing a session
+`PUT /api/doctor/consultations/{id}/complete` with `{ "summary": "..." }` (doctor in charge, booked session). Status becomes `Completed`, the summary is shown to the patient, the chat becomes read-only, and the patient is notified and can rate the doctor.
+
+## Health profile sharing (per consultation)
+- Patient: `PUT /api/consultations/{id}/health-profile-sharing` with `{ "share": true }` (or false to stop). Off by default, and it applies to that consultation only.
+- Doctor in charge: `GET /api/doctor/consultations/{id}/health-profile` returns blood type, chronic conditions and current medications from BE1's `HealthProfile`. 404 when not shared. The doctor DTO shows `healthProfileShared`.
+
+## One mapper, one access rule
+`ConsultationMapper` builds the patient and doctor DTOs and holds `VisibleToDoctor`, the only definition of which consultations a doctor may see. `ConsultationService` (attachments) and `DoctorService` (queue, answers) both use it.

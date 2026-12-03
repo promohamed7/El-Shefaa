@@ -1,4 +1,4 @@
-﻿namespace Shefaa.Core.Entities;
+namespace Shefaa.Core.Entities;
 
 /// <summary>
 /// ENT-016 ChatThread: the conversation opened when a donation request is accepted (FR-025).
@@ -12,8 +12,10 @@ public class ChatThread : IEntity
 
     public DonationRequest? DonationRequest { get; set; }
 
-    /// <summary>Consultation session (BE3). No foreign key until BE3 adds the Consultation table.</summary>
+    /// <summary>Consultation session (BE3-05). The thread opens when the session is booked.</summary>
     public int? ConsultationId { get; set; }
+
+    public Consultation? Consultation { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }
