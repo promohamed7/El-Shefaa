@@ -20,6 +20,7 @@ using Shefaa.Services.Chat;
 using Shefaa.Services.Handovers;
 using Shefaa.Services.Needs;
 using Shefaa.Services.Ocr;
+using Shefaa.Services.Consultations;
 
 namespace Shefaa.Services;
 
@@ -64,6 +65,9 @@ public static class DependencyInjection
         services.AddSingleton(new NeedOptions());
         services.AddScoped<INeedService, NeedService>();
         services.AddScoped<IPackScanService, PackScanService>();
+
+        // ---- BE3: care and notifications ----
+        services.AddScoped<IConsultationService, ConsultationService>();
 
         // SMS: Twilio when Twilio:AccountSid is set, otherwise log the message (development only).
         var twilio = configuration.GetSection("Twilio").Get<TwilioOptions>() ?? new TwilioOptions();

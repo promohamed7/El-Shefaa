@@ -56,6 +56,11 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
     // ---- BE2: medicine needs ----
     public DbSet<MedicineNeed> MedicineNeeds => Set<MedicineNeed>();
 
+    // ---- BE3: consultations ----
+    public DbSet<Consultation> Consultations => Set<Consultation>();
+
+    public DbSet<ConsultationAttachment> ConsultationAttachments => Set<ConsultationAttachment>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -297,6 +302,30 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
                 t.HasCheckConstraint("CK_MedicineNeeds_Lng", "[LocationLng] IS NULL OR [LocationLng] BETWEEN -180 AND 180");
                 t.HasCheckConstraint("CK_MedicineNeeds_Radius", "[RadiusKm] IS NULL OR ([LocationLat] IS NOT NULL AND [RadiusKm] BETWEEN 1 AND 500)");
             });
+        });
+
+        // ---- BE3: consultations ----
+        b.Entity<Consultation>(e =>
+        {
+            e.Property(x => x.PatientId).HasMaxLength(450);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Specialty).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Symptoms).HasMaxLength(4000).IsRequired();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.HasIndex(x => new { x.PatientId, x.Status });
+            // The doctor queue reads open questions by specialty, oldest first.
+            e.HasIndex(x => new { x.Specialty, x.Status, x.CreatedAt });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<Dependent>().WithMany().HasForeignKey(x => x.DependentId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<ConsultationAttachment>(e =>
+        {
+            e.Property(x => x.FileKey).HasMaxLength(500).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
+            e.HasOne(x => x.Consultation).WithMany(c => c.Attachments)
+                .HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

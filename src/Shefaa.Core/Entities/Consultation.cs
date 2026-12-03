@@ -1,0 +1,44 @@
+using Shefaa.Core.Enums;
+
+namespace Shefaa.Core.Entities;
+
+/// <summary>
+/// Consultation: a free medical question from a patient, or a booked session with a doctor (BE3-01).
+/// The patient can ask for a dependent and can hide their name from doctors.
+/// </summary>
+public class Consultation : IEntity
+{
+    public int Id { get; set; }
+
+    /// <summary>Patient who asked (ApplicationUser.Id).</summary>
+    public string PatientId { get; set; } = string.Empty;
+
+    /// <summary>Set when the patient asks for one of their dependents.</summary>
+    public int? DependentId { get; set; }
+
+    public ConsultationKind Kind { get; set; } = ConsultationKind.Question;
+
+    /// <summary>One of <c>Specialties.All</c>. Routes the question to the doctor queue.</summary>
+    public string Specialty { get; set; } = string.Empty;
+
+    /// <summary>Short summary of the problem shown in the doctor queue.</summary>
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Symptoms and details in the patient's words.</summary>
+    public string Symptoms { get; set; } = string.Empty;
+
+    /// <summary>When true, doctors see "Anonymous" instead of the patient's name.</summary>
+    public bool IsAnonymous { get; set; }
+
+    /// <summary>The text contained emergency keywords, so the patient was told to call an ambulance.</summary>
+    public bool IsEmergency { get; set; }
+
+    public ConsultationStatus Status { get; set; } = ConsultationStatus.Open;
+
+    public DateTime CreatedAt { get; set; }
+
+    /// <summary>When the patient closed the question.</summary>
+    public DateTime? ClosedAt { get; set; }
+
+    public List<ConsultationAttachment> Attachments { get; set; } = [];
+}
