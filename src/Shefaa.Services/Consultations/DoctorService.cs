@@ -52,7 +52,7 @@ public class DoctorService(
     /// <inheritdoc />
     public async Task<IReadOnlyList<DoctorQueueItemDto>> GetQueueAsync(string doctorId, int page, int pageSize, CancellationToken ct = default)
     {
-        var doctor = await VerifiedDoctorAsync(doctorId, ct);
+        var doctor = await DoctorAccess.RequireVerifiedAsync(uow, doctorId, ct);
         var size = Math.Clamp(pageSize, 1, MaxPageSize);
 
         var rows = await uow.Repository<Consultation>().Query()
@@ -205,21 +205,10 @@ public class DoctorService(
         return (await ToProfilesAsync([profile], ct))[0];
     }
 
-    private async Task<DoctorProfile> VerifiedDoctorAsync(string doctorId, CancellationToken ct)
-    {
-        var doctor = await uow.Repository<DoctorProfile>().Query().FirstOrDefaultAsync(d => d.UserId == doctorId, ct);
-        if (doctor is null || !doctor.IsVerified)
-        {
-            throw new ForbiddenException("Only verified doctors can do this. Submit your documents for verification first.");
-        }
-
-        return doctor;
-    }
-
     /// <summary>A consultation in the doctor's charge, or an open question of their specialty. 404 otherwise.</summary>
     private async Task<Consultation> LoadVisibleAsync(string doctorId, int consultationId, CancellationToken ct)
     {
-        var doctor = await VerifiedDoctorAsync(doctorId, ct);
+        var doctor = await DoctorAccess.RequireVerifiedAsync(uow, doctorId, ct);
 
         return await uow.Repository<Consultation>().Query()
                    .Include(c => c.Attachments)

@@ -43,6 +43,12 @@ public class Consultation : IEntity
 
     public DateTime CreatedAt { get; set; }
 
+    /// <summary>The booked slot of a session while it holds the slot; cleared when the session is cancelled (BE3-04).</summary>
+    public int? SlotId { get; set; }
+
+    /// <summary>Start time (UTC) of a session, kept after cancellation for the history (BE3-04).</summary>
+    public DateTime? ScheduledAt { get; set; }
+
     /// <summary>When the patient closed the question.</summary>
     public DateTime? ClosedAt { get; set; }
 

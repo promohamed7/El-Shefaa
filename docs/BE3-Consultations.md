@@ -73,3 +73,30 @@ A user with a **verified** `DoctorProfile` (BE1-09: an admin approves the docume
 - Doctors in the queue can open the question's attachments (`CanViewAsync` in `ConsultationService`).
 - The rating also recalculates the doctor's trust score with BE1's `ITrustScoreService`. The doctor profile's average uses consultation ratings only.
 - Note for BE1: `ReviewService` allows one rating per reviewer and reviewee. Because consultation ratings are `Review` rows too, a patient who rated a doctor through a consultation cannot also rate them through `/api/reviews`.
+
+---
+
+# BE3-04: Availability slots and booking
+
+Doctors offer time slots; patients book one as a **session** (a `Consultation` with `Kind = Session`). All times are UTC; the frontend converts to local time.
+
+## Model changes (migration `AddAvailabilitySlots`)
+- `AvailabilitySlot`: doctor, start, end, `IsBooked`. Check constraint: end after start. `IsBooked` is a concurrency token.
+- `Consultation.SlotId` (unique while set) and `Consultation.ScheduledAt` (kept after cancellation for the history).
+
+## Endpoints
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| POST | `/api/doctor/slots` | verified doctor | `{ startsAt, durationMinutes }` (15–120 min, future, ≤ 60 days ahead, no overlap) |
+| GET | `/api/doctor/slots?from=` | doctor | Own slots with the booked consultation id |
+| DELETE | `/api/doctor/slots/{id}` | doctor | Remove a free slot (409 when booked) |
+| GET | `/api/slots?doctorId=&specialty=` | anyone | Free future slots of verified doctors |
+| POST | `/api/slots/{id}/book` | user | Book: `{ title, symptoms, dependentId, acceptDisclaimer }` |
+| PUT | `/api/sessions/{consultationId}/cancel` | patient or doctor | Cancel before the start; the slot is freed |
+
+## Rules
+- Booking runs the same checks as a question (`ConsultationRules.ValidateRequestAsync`: disclaimer, text, dependent ownership, emergency signs), so the two paths cannot drift apart.
+- Booking holds the slot and creates the session in **one save**. If two patients book the same slot at once, the second gets 409 (concurrency token + unique `SlotId`).
+- A doctor cannot book their own slot. Sessions are not anonymous: the doctor sees the patient.
+- Booking notifies the doctor; cancelling notifies the other side.
+- The patient sees sessions in `/api/consultations/mine`; the doctor in `/api/doctor/consultations`.

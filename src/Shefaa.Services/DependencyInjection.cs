@@ -71,6 +71,7 @@ public static class DependencyInjection
         // ---- BE3: care and notifications ----
         services.AddScoped<IConsultationService, ConsultationService>();
         services.AddScoped<IDoctorService, DoctorService>();
+        services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<INotificationDispatcher, InAppNotificationDispatcher>();
         services.TryAddSingleton<INotificationPusher, NullNotificationPusher>();

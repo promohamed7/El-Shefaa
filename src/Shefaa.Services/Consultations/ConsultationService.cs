@@ -93,32 +93,11 @@ public class ConsultationService(
     /// <inheritdoc />
     public async Task<CreateConsultationResult> CreateAsync(string patientId, CreateConsultationRequest request, CancellationToken ct = default)
     {
-        if (!request.AcceptDisclaimer)
-        {
-            throw new BusinessRuleException("You must accept the medical disclaimer before asking a question.");
-        }
-
         var specialty = Specialties.Normalize(request.Specialty)
                         ?? throw new BusinessRuleException("Unknown specialty.");
 
-        if (request.DependentId is not null)
-        {
-            var ownsDependent = await uow.Repository<Dependent>().Query()
-                .AnyAsync(d => d.Id == request.DependentId && d.UserId == patientId, ct);
-            if (!ownsDependent)
-            {
-                throw new NotFoundException("Dependent not found.");
-            }
-        }
-
-        var title = InputSanitizer.Clean(request.Title) ?? string.Empty;
-        var symptoms = InputSanitizer.Clean(request.Symptoms) ?? string.Empty;
-        if (title.Length == 0 || symptoms.Length == 0)
-        {
-            throw new BusinessRuleException("Title and symptoms are required.");
-        }
-
-        var warningSigns = EmergencyDetector.Find($"{title}\n{symptoms}");
+        var details = await ConsultationRules.ValidateRequestAsync(
+            uow, patientId, request.AcceptDisclaimer, request.Title, request.Symptoms, request.DependentId, ct);
 
         var consultation = new Consultation
         {
@@ -126,10 +105,10 @@ public class ConsultationService(
             DependentId = request.DependentId,
             Kind = ConsultationKind.Question,
             Specialty = specialty,
-            Title = title,
-            Symptoms = symptoms,
+            Title = details.Title,
+            Symptoms = details.Symptoms,
             IsAnonymous = request.IsAnonymous,
-            IsEmergency = warningSigns.Count > 0,
+            IsEmergency = details.WarningSigns.Count > 0,
             Status = ConsultationStatus.Open,
             CreatedAt = time.GetUtcNow().UtcDateTime,
         };
@@ -141,7 +120,7 @@ public class ConsultationService(
             ToDto(consultation),
             consultation.IsEmergency,
             consultation.IsEmergency ? EmergencyDetector.EmergencyMessage : null,
-            warningSigns);
+            details.WarningSigns);
     }
 
     /// <inheritdoc />

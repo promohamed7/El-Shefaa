@@ -63,6 +63,8 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
 
     public DbSet<ConsultationAnswer> ConsultationAnswers => Set<ConsultationAnswer>();
 
+    public DbSet<AvailabilitySlot> AvailabilitySlots => Set<AvailabilitySlot>();
+
     // ---- BE3: notifications ----
     public DbSet<Notification> Notifications => Set<Notification>();
 
@@ -327,6 +329,20 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.Property(x => x.DoctorId).HasMaxLength(450).IsConcurrencyToken();
             e.HasIndex(x => new { x.DoctorId, x.Status });
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
+            // BE3-04: one active session per slot (SlotId is cleared when a session is cancelled).
+            e.HasIndex(x => x.SlotId).IsUnique().HasFilter("[SlotId] IS NOT NULL");
+            e.HasOne<AvailabilitySlot>().WithMany().HasForeignKey(x => x.SlotId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // ---- BE3-04: availability slots and booked sessions ----
+        b.Entity<AvailabilitySlot>(e =>
+        {
+            e.Property(x => x.DoctorId).HasMaxLength(450);
+            e.Property(x => x.IsBooked).IsConcurrencyToken();
+            e.HasIndex(x => new { x.DoctorId, x.StartsAt });
+            e.HasIndex(x => new { x.IsBooked, x.StartsAt });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t => t.HasCheckConstraint("CK_AvailabilitySlots_Times", "[EndsAt] > [StartsAt]"));
         });
 
         b.Entity<ConsultationAnswer>(e =>

@@ -302,6 +302,44 @@ namespace Shefaa.Data.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("Shefaa.Core.Entities.AvailabilitySlot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DoctorId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsBooked")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DoctorId", "StartsAt");
+
+                    b.HasIndex("IsBooked", "StartsAt");
+
+                    b.ToTable("AvailabilitySlots", t =>
+                        {
+                            t.HasCheckConstraint("CK_AvailabilitySlots_Times", "[EndsAt] > [StartsAt]");
+                        });
+                });
+
             modelBuilder.Entity("Shefaa.Core.Entities.BannedSubstance", b =>
                 {
                     b.Property<int>("Id")
@@ -449,6 +487,12 @@ namespace Shefaa.Data.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<DateTime?>("ScheduledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("SlotId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Specialty")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -472,6 +516,10 @@ namespace Shefaa.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DependentId");
+
+                    b.HasIndex("SlotId")
+                        .IsUnique()
+                        .HasFilter("[SlotId] IS NOT NULL");
 
                     b.HasIndex("DoctorId", "Status");
 
@@ -1267,6 +1315,15 @@ namespace Shefaa.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Shefaa.Core.Entities.AvailabilitySlot", b =>
+                {
+                    b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Shefaa.Core.Entities.BannedSubstance", b =>
                 {
                     b.HasOne("Shefaa.Core.Entities.ActiveIngredient", "ActiveIngredient")
@@ -1322,6 +1379,11 @@ namespace Shefaa.Data.Migrations
                         .HasForeignKey("PatientId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("Shefaa.Core.Entities.AvailabilitySlot", null)
+                        .WithMany()
+                        .HasForeignKey("SlotId")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("Shefaa.Core.Entities.ConsultationAnswer", b =>

@@ -98,3 +98,24 @@ public record DoctorProfileDto(
 
 /// <summary>A patient's 1–5 rating of the doctor who handled their consultation.</summary>
 public record RateDoctorRequest(int Rating);
+
+// ---- Availability slots and booking (BE3-04) ----
+
+/// <summary>A doctor offers a slot. <paramref name="StartsAt"/> is UTC; the duration is 15 to 120 minutes.</summary>
+public record CreateSlotRequest(DateTime StartsAt, int DurationMinutes);
+
+/// <summary>A slot as the doctor sees it.</summary>
+public record SlotDto(int Id, DateTime StartsAt, DateTime EndsAt, bool IsBooked, int? ConsultationId);
+
+/// <summary>A free slot as patients see it.</summary>
+public record AvailableSlotDto(int Id, string DoctorId, string DoctorName, string Specialty, DateTime StartsAt, DateTime EndsAt);
+
+/// <summary>A patient books a slot. <paramref name="AcceptDisclaimer"/> must be true, as for questions.</summary>
+public record BookSessionRequest(
+    string Title,
+    string Symptoms,
+    int? DependentId,
+    bool AcceptDisclaimer);
+
+/// <summary>Result of booking. Show <paramref name="EmergencyMessage"/> first when <paramref name="IsEmergency"/> is true.</summary>
+public record BookSessionResult(int ConsultationId, int SlotId, DateTime StartsAt, DateTime EndsAt, bool IsEmergency, string? EmergencyMessage);
