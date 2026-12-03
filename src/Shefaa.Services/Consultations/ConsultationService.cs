@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Shefaa.Core.Constants;
 using Shefaa.Core.Entities;
@@ -5,6 +6,7 @@ using Shefaa.Core.Enums;
 using Shefaa.Core.Interfaces;
 using Shefaa.Services.Common;
 using Shefaa.Services.Contracts;
+using Shefaa.Services.Moderation;
 
 namespace Shefaa.Services.Consultations;
 
@@ -61,10 +63,21 @@ public interface IConsultationService
 
     /// <summary>Opens an attachment for a user who may see the consultation. 404 otherwise.</summary>
     Task<AttachmentFile> OpenAttachmentAsync(string userId, int consultationId, int attachmentId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The patient rates the doctor who answered or held the consultation (1–5, once per consultation, BE3-03).
+    /// The doctor's trust score is recalculated.
+    /// </summary>
+    Task RateDoctorAsync(string patientId, int consultationId, int rating, CancellationToken ct = default);
 }
 
 /// <inheritdoc />
-public class ConsultationService(IUnitOfWork uow, IFileStorage storage, TimeProvider time) : IConsultationService
+public class ConsultationService(
+    IUnitOfWork uow,
+    IFileStorage storage,
+    UserManager<ApplicationUser> users,
+    ITrustScoreService trust,
+    TimeProvider time) : IConsultationService
 {
     /// <summary>Shown before a question is asked; the patient must accept it.</summary>
     public const string DisclaimerText =
@@ -136,6 +149,7 @@ public class ConsultationService(IUnitOfWork uow, IFileStorage storage, TimeProv
     {
         var query = uow.Repository<Consultation>().Query()
             .Include(c => c.Attachments)
+            .Include(c => c.Answers)
             .Where(c => c.PatientId == patientId);
 
         if (status is not null)
@@ -144,12 +158,53 @@ public class ConsultationService(IUnitOfWork uow, IFileStorage storage, TimeProv
         }
 
         var rows = await query.OrderByDescending(c => c.CreatedAt).ToListAsync(ct);
-        return rows.Select(ToDto).ToList();
+        var names = await UserNames.LoadAsync(users, DoctorIdsOf(rows), ct);
+        return rows.Select(c => ToDto(c, names)).ToList();
     }
 
     /// <inheritdoc />
     public async Task<ConsultationDto> GetMineAsync(string patientId, int consultationId, CancellationToken ct = default)
-        => ToDto(await LoadOwnAsync(patientId, consultationId, ct));
+    {
+        var consultation = await LoadOwnAsync(patientId, consultationId, ct);
+        var names = await UserNames.LoadAsync(users, DoctorIdsOf([consultation]), ct);
+        return ToDto(consultation, names);
+    }
+
+    /// <inheritdoc />
+    public async Task RateDoctorAsync(string patientId, int consultationId, int rating, CancellationToken ct = default)
+    {
+        if (rating is < 1 or > 5)
+        {
+            throw new BusinessRuleException("Rating must be between 1 and 5.");
+        }
+
+        var consultation = await LoadOwnAsync(patientId, consultationId, ct);
+
+        if (consultation.DoctorId is null
+            || consultation.Status is not (ConsultationStatus.Answered or ConsultationStatus.Closed or ConsultationStatus.Completed))
+        {
+            throw new BusinessRuleException("You can rate the doctor after they answered or completed the consultation.");
+        }
+
+        var reviews = uow.Repository<Review>();
+        if (await reviews.Query().AnyAsync(r => r.ConsultationId == consultationId, ct))
+        {
+            throw new ConflictException("You have already rated this consultation.");
+        }
+
+        await reviews.AddAsync(new Review
+        {
+            ReviewerId = patientId,
+            RevieweeId = consultation.DoctorId,
+            Rating = rating,
+            ConsultationId = consultationId,
+            CreatedAt = time.GetUtcNow().UtcDateTime,
+        }, ct);
+        await uow.SaveChangesAsync(ct);
+
+        // Same trust score as BE1's user ratings (BE1-13).
+        await trust.RecalculateAsync(consultation.DoctorId, ct);
+    }
 
     /// <inheritdoc />
     public async Task CloseAsync(string patientId, int consultationId, CancellationToken ct = default)
@@ -234,17 +289,38 @@ public class ConsultationService(IUnitOfWork uow, IFileStorage storage, TimeProv
         return new AttachmentFile(stream, attachment.ContentType);
     }
 
-    /// <summary>Who may see a consultation and its files. The patient always may.</summary>
-    private Task<bool> CanViewAsync(string userId, Consultation consultation, CancellationToken ct)
-        => Task.FromResult(consultation.PatientId == userId);
+    /// <summary>
+    /// Who may see a consultation and its files: the patient, the doctor in charge, and, while a question is still
+    /// open in the queue, any verified doctor of its specialty.
+    /// </summary>
+    private async Task<bool> CanViewAsync(string userId, Consultation consultation, CancellationToken ct)
+    {
+        if (consultation.PatientId == userId || consultation.DoctorId == userId)
+        {
+            return true;
+        }
+
+        if (consultation.Kind != ConsultationKind.Question || consultation.Status != ConsultationStatus.Open)
+        {
+            return false;
+        }
+
+        return await uow.Repository<DoctorProfile>().Query()
+            .AnyAsync(d => d.UserId == userId && d.IsVerified && d.Specialty == consultation.Specialty, ct);
+    }
+
+    private static IEnumerable<string> DoctorIdsOf(IEnumerable<Consultation> consultations) =>
+        consultations.SelectMany(c => c.Answers.Select(a => a.DoctorId).Append(c.DoctorId ?? string.Empty))
+            .Where(id => id.Length > 0);
 
     private async Task<Consultation> LoadOwnAsync(string patientId, int consultationId, CancellationToken ct)
         => await uow.Repository<Consultation>().Query()
                .Include(c => c.Attachments)
+               .Include(c => c.Answers)
                .FirstOrDefaultAsync(c => c.Id == consultationId && c.PatientId == patientId, ct)
            ?? throw new NotFoundException("Consultation not found.");
 
-    internal static ConsultationDto ToDto(Consultation c) => new(
+    internal static ConsultationDto ToDto(Consultation c, IReadOnlyDictionary<string, string>? names = null) => new(
         c.Id,
         c.Kind,
         c.Specialty,
@@ -255,7 +331,13 @@ public class ConsultationService(IUnitOfWork uow, IFileStorage storage, TimeProv
         c.DependentId,
         c.Status,
         c.CreatedAt,
-        c.Attachments.OrderBy(a => a.Id).Select(ToDto).ToList());
+        c.Attachments.OrderBy(a => a.Id).Select(ToDto).ToList(),
+        c.DoctorId,
+        c.DoctorId is null ? null : names?.GetValueOrDefault(c.DoctorId) ?? string.Empty,
+        c.Answers.OrderBy(a => a.Id).Select(a => ToDto(a, names)).ToList());
+
+    internal static AnswerDto ToDto(ConsultationAnswer a, IReadOnlyDictionary<string, string>? names) =>
+        new(a.Id, a.DoctorId, names?.GetValueOrDefault(a.DoctorId) ?? string.Empty, a.Content, a.CreatedAt);
 
     internal static AttachmentDto ToDto(ConsultationAttachment a) =>
         new(a.Id, a.ContentType, $"/api/consultations/{a.ConsultationId}/attachments/{a.Id}", a.UploadedAt);

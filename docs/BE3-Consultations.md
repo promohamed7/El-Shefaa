@@ -42,3 +42,34 @@ POST /api/consultations
 }
 ```
 The response has `isEmergency: true`, `warningSigns: ["chest pain", "shortness of breath"]` and the emergency message.
+
+---
+
+# BE3-03: Doctor queue, answers, doctor profile and rating
+
+## Model changes (migration `AddConsultationAnswers`)
+- `Consultation.DoctorId`: the doctor in charge. Null while a question waits in the queue. It is a **concurrency token**: if two doctors take the same question at the same moment, the second save fails and gets 409.
+- `ConsultationAnswer`: doctor, content, time. A question can have follow-up answers from the same doctor.
+- `Review.ConsultationId` (BE1's `Review`, as its comment planned): a patient rates the doctor once per consultation (filtered unique index).
+
+## Who is a doctor
+A user with a **verified** `DoctorProfile` (BE1-09: an admin approves the documents, which sets `IsVerified` and adds the `Doctor` role). The service checks the profile instead of the role claim, so a newly approved doctor does not need to sign in again. Others get 403.
+
+## Endpoints
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| GET | `/api/doctor/queue?page=&pageSize=` | verified doctor | Open questions of the doctor's specialty nobody took yet: emergencies first, then oldest |
+| GET | `/api/doctor/consultations?status=` | verified doctor | Consultations the doctor is in charge of |
+| GET | `/api/doctor/consultations/{id}` | verified doctor | One consultation (queue or own) with files and answers |
+| POST | `/api/doctor/consultations/{id}/answers` | verified doctor | Answer (first answer takes the question; patient is notified) |
+| GET | `/api/doctors?specialty=` | anyone | Verified doctors, best rated first |
+| GET | `/api/doctors/{userId}` | anyone | Doctor profile: specialty, experience, average rating, ratings count, answered count |
+| POST | `/api/consultations/{id}/rating` | patient | Rate the doctor 1–5 after an answer or a completed session |
+
+## Rules
+- Anonymous questions show the patient as "Anonymous" to doctors, in the queue and in the detail view.
+- A doctor never sees their own questions in the queue.
+- Once a doctor answers, the question leaves the queue; only that doctor can add follow-ups. Other doctors get 404 for it.
+- Doctors in the queue can open the question's attachments (`CanViewAsync` in `ConsultationService`).
+- The rating also recalculates the doctor's trust score with BE1's `ITrustScoreService`. The doctor profile's average uses consultation ratings only.
+- Note for BE1: `ReviewService` allows one rating per reviewer and reviewee. Because consultation ratings are `Review` rows too, a patient who rated a doctor through a consultation cannot also rate them through `/api/reviews`.

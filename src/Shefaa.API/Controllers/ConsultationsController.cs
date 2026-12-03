@@ -80,6 +80,17 @@ public class ConsultationsController(IConsultationService consultations) : ApiCo
         return Created(attachment.Url, attachment);
     }
 
+    /// <summary>
+    /// Rates the doctor who answered or held one of the caller's consultations (1–5, once per consultation).
+    /// The doctor's trust score and profile rating are updated.
+    /// </summary>
+    [HttpPost("{id:int}/rating")]
+    public async Task<IActionResult> Rate(int id, [FromBody] RateDoctorRequest request, CancellationToken ct)
+    {
+        await consultations.RateDoctorAsync(CurrentUserId, id, request.Rating, ct);
+        return NoContent();
+    }
+
     /// <summary>Downloads an attachment. Only the patient and the doctors who may see the consultation get it; anyone else gets 404.</summary>
     [HttpGet("{id:int}/attachments/{attachmentId:int}")]
     public async Task<IActionResult> Attachment(int id, int attachmentId, CancellationToken ct)

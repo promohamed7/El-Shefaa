@@ -61,6 +61,8 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
 
     public DbSet<ConsultationAttachment> ConsultationAttachments => Set<ConsultationAttachment>();
 
+    public DbSet<ConsultationAnswer> ConsultationAnswers => Set<ConsultationAnswer>();
+
     // ---- BE3: notifications ----
     public DbSet<Notification> Notifications => Set<Notification>();
 
@@ -321,6 +323,26 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasIndex(x => new { x.Specialty, x.Status, x.CreatedAt });
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.NoAction);
             e.HasOne<Dependent>().WithMany().HasForeignKey(x => x.DependentId).OnDelete(DeleteBehavior.NoAction);
+            // Concurrency token, so two doctors cannot take the same question at once (BE3-03).
+            e.Property(x => x.DoctorId).HasMaxLength(450).IsConcurrencyToken();
+            e.HasIndex(x => new { x.DoctorId, x.Status });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<ConsultationAnswer>(e =>
+        {
+            e.Property(x => x.DoctorId).HasMaxLength(450);
+            e.Property(x => x.Content).HasMaxLength(4000).IsRequired();
+            e.HasOne(x => x.Consultation).WithMany(c => c.Answers)
+                .HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // BE3-03: a patient rates the doctor once per consultation.
+        b.Entity<Review>(e =>
+        {
+            e.HasIndex(x => x.ConsultationId).IsUnique().HasFilter("[ConsultationId] IS NOT NULL");
+            e.HasOne<Consultation>().WithMany().HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.NoAction);
         });
 
         b.Entity<ConsultationAttachment>(e =>

@@ -35,10 +35,18 @@ public class Consultation : IEntity
 
     public ConsultationStatus Status { get; set; } = ConsultationStatus.Open;
 
+    /// <summary>
+    /// The doctor in charge (ApplicationUser.Id): the first doctor who answered a question, or the doctor of a
+    /// booked session. Null while a question waits in the queue (BE3-03).
+    /// </summary>
+    public string? DoctorId { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     /// <summary>When the patient closed the question.</summary>
     public DateTime? ClosedAt { get; set; }
 
     public List<ConsultationAttachment> Attachments { get; set; } = [];
+
+    public List<ConsultationAnswer> Answers { get; set; } = [];
 }

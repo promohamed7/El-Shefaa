@@ -428,6 +428,11 @@ namespace Shefaa.Data.Migrations
                     b.Property<int?>("DependentId")
                         .HasColumnType("int");
 
+                    b.Property<string>("DoctorId")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<bool>("IsAnonymous")
                         .HasColumnType("bit");
 
@@ -468,11 +473,46 @@ namespace Shefaa.Data.Migrations
 
                     b.HasIndex("DependentId");
 
+                    b.HasIndex("DoctorId", "Status");
+
                     b.HasIndex("PatientId", "Status");
 
                     b.HasIndex("Specialty", "Status", "CreatedAt");
 
                     b.ToTable("Consultations");
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.ConsultationAnswer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConsultationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DoctorId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsultationId");
+
+                    b.HasIndex("DoctorId");
+
+                    b.ToTable("ConsultationAnswers");
                 });
 
             modelBuilder.Entity("Shefaa.Core.Entities.ConsultationAttachment", b =>
@@ -1090,6 +1130,9 @@ namespace Shefaa.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("ConsultationId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -1107,6 +1150,10 @@ namespace Shefaa.Data.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ConsultationId")
+                        .IsUnique()
+                        .HasFilter("[ConsultationId] IS NOT NULL");
 
                     b.HasIndex("RevieweeId");
 
@@ -1267,9 +1314,31 @@ namespace Shefaa.Data.Migrations
 
                     b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
                         .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
+                        .WithMany()
                         .HasForeignKey("PatientId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.ConsultationAnswer", b =>
+                {
+                    b.HasOne("Shefaa.Core.Entities.Consultation", "Consultation")
+                        .WithMany("Answers")
+                        .HasForeignKey("ConsultationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Consultation");
                 });
 
             modelBuilder.Entity("Shefaa.Core.Entities.ConsultationAttachment", b =>
@@ -1447,6 +1516,11 @@ namespace Shefaa.Data.Migrations
 
             modelBuilder.Entity("Shefaa.Core.Entities.Review", b =>
                 {
+                    b.HasOne("Shefaa.Core.Entities.Consultation", null)
+                        .WithMany()
+                        .HasForeignKey("ConsultationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("RevieweeId")
@@ -1476,6 +1550,8 @@ namespace Shefaa.Data.Migrations
 
             modelBuilder.Entity("Shefaa.Core.Entities.Consultation", b =>
                 {
+                    b.Navigation("Answers");
+
                     b.Navigation("Attachments");
                 });
 

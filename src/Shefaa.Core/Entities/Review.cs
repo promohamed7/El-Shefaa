@@ -16,4 +16,7 @@ public class Review : IEntity
     public int Rating { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>The consultation this rating is about, when a patient rates a doctor (BE3-03). One rating per consultation.</summary>
+    public int? ConsultationId { get; set; }
 }
