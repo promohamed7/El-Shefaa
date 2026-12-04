@@ -63,7 +63,7 @@ public class SessionService(
         }
 
         var now = time.GetUtcNow().UtcDateTime;
-        var startsAt = DateTime.SpecifyKind(request.StartsAt, DateTimeKind.Utc);
+        var startsAt = request.StartsAt.AsUtc();
         if (startsAt <= now)
         {
             throw new BusinessRuleException("A slot must start in the future.");
@@ -115,7 +115,7 @@ public class SessionService(
     /// <inheritdoc />
     public async Task<IReadOnlyList<SlotDto>> ListMySlotsAsync(string doctorId, DateTime? from, CancellationToken ct = default)
     {
-        var since = from is null ? time.GetUtcNow().UtcDateTime : DateTime.SpecifyKind(from.Value, DateTimeKind.Utc);
+        var since = from is null ? time.GetUtcNow().UtcDateTime : from.Value.AsUtc();
 
         var slots = await uow.Repository<AvailabilitySlot>().Query()
             .Where(s => s.DoctorId == doctorId && s.EndsAt > since)

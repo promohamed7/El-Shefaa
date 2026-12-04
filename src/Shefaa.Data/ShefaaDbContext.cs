@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Shefaa.Core.Entities;
 
@@ -74,6 +74,16 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
     public DbSet<BloodRequest> BloodRequests => Set<BloodRequest>();
 
     public DbSet<BloodResponse> BloodResponses => Set<BloodResponse>();
+
+    /// <summary>
+    /// Every DateTime is stored as UTC. SQL Server's datetime2 does not keep the kind, so values read back are marked
+    /// UTC; otherwise they are serialised without "Z" and clients read them as local time.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -442,3 +452,8 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
         });
     }
 }
+
+/// <summary>Writes DateTime values as they are (the services use UTC) and reads them back with Kind = Utc.</summary>
+internal sealed class UtcDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+    v => v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : v,
+    v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
