@@ -96,6 +96,27 @@ The rules live in `features/care/journey.ts`, apart from the pages, and each fol
   After an answer, the next question is one tap away.
 - Slots are grouped by day with free and booked counts and can repeat weekly, so a doctor sets a month in one go.
 
+## Donations on a map
+
+- Listings carry only an **area** (their point rounded to about 1 km by the API), so the map shows one numbered pin
+  per area and never a door. Pins use the same digits as the rest of the UI.
+- A click on the map is the search point: the radius circle is drawn around it and results sort nearest first. "Search
+  all of Egypt" clears it. Map and distance filter are one gesture, not two controls.
+- A pin opens its area's listings in the side panel (below the map on a phone, which scrolls to it). The map moves
+  only when the results or the search point change, never on a pin click.
+- Tiles are OpenStreetMap with attribution; in dark mode the tiles are filtered, the pins are not.
+
+## Administration
+
+- **The overview shows one next step**: verifications first (people waiting on access), then reports, else "all
+  clear". Waiting queues with items are marked as the admin's turn; the impact facts and the top shortage
+  governorates sit below.
+- **Banning an ingredient is a confirmed, destructive step.** The question names how many medicines contain it; the
+  API cancels their open listings and the toast says how many. Unbanning is quiet and one tap.
+- **Medicines are edited in one dialog**: brand, category (which decides the prescription rule), cold chain and
+  ingredient lines. An ingredient already on the medicine cannot be picked twice; a banned one is marked and warned
+  about before saving.
+
 ## Components
 
 All shared UI lives in `src/ui`:

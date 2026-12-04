@@ -3,6 +3,7 @@ import { api } from "./client";
 import type {
   AcceptedRequestDto,
   AlternativeMedicineDto,
+  BanResultDto,
   CategoryDto,
   ChatMessageDto,
   ChatThreadDto,
@@ -12,6 +13,7 @@ import type {
   EquipmentTypeDto,
   HandoverInfoDto,
   IncomingRequestDto,
+  IngredientDto,
   ListingDto,
   ListingImageType,
   ListingInput,
@@ -26,6 +28,8 @@ import type {
   PublicListingDto,
   PublicNeedDto,
   RequestDto,
+  SaveCategoryRequest,
+  SaveMedicineRequest,
   RequestStatus,
 } from "./types";
 
@@ -37,6 +41,24 @@ export const catalogApi = {
   medicine: (id: number) => api<MedicineDto>(`/api/catalog/medicines/${id}`, { anonymous: true }),
   alternatives: (id: number) =>
     api<AlternativeMedicineDto[]>(`/api/catalog/medicines/${id}/alternatives`, { anonymous: true }),
+};
+
+/** Admin only (BE2-16). Every change is audited; a ban cancels open listings of medicines with the ingredient. */
+export const catalogAdminApi = {
+  ingredients: (query?: string, banned?: boolean) =>
+    api<IngredientDto[]>("/api/admin/catalog/ingredients", { query: { query, banned } }),
+  addIngredient: (name: string) =>
+    api<IngredientDto>("/api/admin/catalog/ingredients", { method: "POST", body: { name } }),
+  ban: (id: number) => api<BanResultDto>(`/api/admin/catalog/ingredients/${id}/ban`, { method: "POST" }),
+  unban: (id: number) => api<void>(`/api/admin/catalog/ingredients/${id}/ban`, { method: "DELETE" }),
+  addCategory: (body: SaveCategoryRequest) =>
+    api<CategoryDto>("/api/admin/catalog/categories", { method: "POST", body }),
+  updateCategory: (id: number, body: SaveCategoryRequest) =>
+    api<CategoryDto>(`/api/admin/catalog/categories/${id}`, { method: "PUT", body }),
+  addMedicine: (body: SaveMedicineRequest) =>
+    api<MedicineDto>("/api/admin/catalog/medicines", { method: "POST", body }),
+  updateMedicine: (id: number, body: SaveMedicineRequest) =>
+    api<MedicineDto>(`/api/admin/catalog/medicines/${id}`, { method: "PUT", body }),
 };
 
 export const listingsApi = {

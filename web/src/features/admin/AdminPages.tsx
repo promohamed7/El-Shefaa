@@ -1,4 +1,5 @@
 // Administration (BE1-09, 10, 11): verification documents, reports, user status and the audit log.
+// The overview is in OverviewPage.tsx and the catalog in CatalogPages.tsx.
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,22 +11,8 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { Button, Field, Input, Select, Textarea } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
 import { Chip, Empty, ErrorNotice, QueryState, useErrorToast, useToast } from "@/ui/feedback";
-import { PageHeader, SubNav } from "@/ui/layout";
-
-function AdminNav() {
-  const { t } = useI18n();
-  return (
-    <SubNav
-      label={t.nav.admin}
-      items={[
-        { to: "/admin", label: t.admin.tabs.verifications, end: true },
-        { to: "/admin/reports", label: t.admin.tabs.reports },
-        { to: "/admin/users", label: t.admin.tabs.users },
-        { to: "/admin/audit", label: t.admin.tabs.audit },
-      ]}
-    />
-  );
-}
+import { PageHeader } from "@/ui/layout";
+import { AdminNav } from "./AdminNav";
 
 function Id({ value }: { value: string }) {
   return (

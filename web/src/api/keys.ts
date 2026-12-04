@@ -56,4 +56,5 @@ export const keys = {
   adminVerifications: ["admin", "verifications"] as const,
   adminReports: ["admin", "reports"] as const,
   adminAudit: ["admin", "audit"] as const,
+  adminIngredients: (query: string, banned?: boolean) => ["admin", "ingredients", query, banned ?? null] as const,
 };

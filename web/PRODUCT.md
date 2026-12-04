@@ -40,6 +40,7 @@ One free place for three kinds of help (donations, care, blood) with safety buil
 - Emergency results (triage, questions, bookings) must show the 123 ambulance message first, before anything else.
 - The backend returns English error messages and English enum values; the UI translates enums and shows server messages as detail.
 - Known backend gaps the UI must work around: no "current user" endpoint (name is not in the token), no list of partner pharmacies (a donor types the pharmacy number), no image id on listings (photos cannot be removed from the UI), verification documents are submitted as an https link.
+- The catalog (medicines, categories, ingredients and the banned list) is managed by admins from the UI; listings expose only a rounded area, so the map never shows an exact address.
 
 ## Brand Commitments
 

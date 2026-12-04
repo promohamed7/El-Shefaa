@@ -1940,3 +1940,96 @@ label.btn {
 .theme-switching *::after {
   transition: none !important;
 }
+
+/* ---------- Map (US-005) ----------
+   Leaflet's stylesheet loads with the map, after this one, so these rules are scoped under .map to win.
+   Pins are areas, not doors: a count on an olive disc; the one you opened turns lime (it is your move to read it).
+   The search circle is olive, the point you search from is the one ink dot. */
+.map {
+  block-size: min(60vh, 520px);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  /* Leaflet sets its own stacking; keep it under the top bar and dialogs. */
+  isolation: isolate;
+  z-index: 0;
+}
+/* The map and the area you opened side by side, so picking a pin never sends you scrolling. */
+.map-layout {
+  display: grid;
+  gap: var(--space-4);
+}
+@media (min-width: 900px) {
+  .map-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+    align-items: start;
+  }
+}
+.map-panel {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  scroll-margin-block-start: var(--space-6);
+}
+.map-panel h2 {
+  margin: 0;
+  font: var(--text-heading);
+}
+.map .leaflet-control-attribution {
+  font-size: 11px;
+}
+[data-theme="dark"] .map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+.map .map-pin {
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--olive-900);
+  color: var(--paper-50);
+  font: var(--text-label);
+  font-weight: 600;
+  box-shadow: 0 0 0 3px var(--paper-0);
+  transition: transform var(--duration-press) var(--ease-out);
+}
+.map .map-pin--on {
+  background: var(--signal);
+  color: var(--on-signal);
+  box-shadow: 0 0 0 3px var(--olive-900);
+}
+@media (hover: hover) and (pointer: fine) {
+  .map .map-pin:hover {
+    transform: scale(1.08);
+  }
+}
+.map .map-me {
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 0 0 4px var(--paper-0);
+}
+.map .map-radius {
+  fill: var(--olive-900);
+  fill-opacity: 0.08;
+  stroke: var(--olive-900);
+  stroke-width: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map .map-pin {
+    transition: none;
+  }
+}
+
+/* An ingredient and its strength on one line; the remove button sits at the end, level with the inputs. */
+.ingredient-line {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+@media (max-width: 480px) {
+  .ingredient-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ingredient-line > .field:first-child {
+    grid-column: 1 / -1;
+  }
+}

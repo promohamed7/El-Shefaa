@@ -218,6 +218,9 @@ export interface PublicListingDto {
   createdAt: IsoDateTime;
   distanceKm: number | null;
   imageUrls: string[];
+  /** The listing's point rounded to about 1 km: enough for a map, never the address (US-004, US-005). */
+  areaLat: number;
+  areaLng: number;
 }
 export interface DonorImpactDto {
   completed: number;
@@ -562,6 +565,28 @@ export interface NotificationDto {
   link: string | null;
   isRead: boolean;
   createdAt: IsoDateTime;
+}
+
+// ---- Catalog administration (BE2-16) ----
+export interface IngredientDto {
+  id: number;
+  name: string;
+  isBanned: boolean;
+  medicineCount: number;
+}
+export interface BanResultDto {
+  activeIngredientId: number;
+  cancelledListings: number;
+}
+export interface SaveCategoryRequest {
+  name: string;
+  requiresPrescription: boolean;
+}
+export interface SaveMedicineRequest {
+  brandName: string;
+  categoryId: number;
+  isColdChain: boolean;
+  ingredients: { activeIngredientId: number; strength: string }[];
 }
 
 // ---- Shortages (BE3-10) ----

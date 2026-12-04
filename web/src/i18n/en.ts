@@ -263,6 +263,19 @@ export const en: Dict = {
     nearMe: "Near me",
     radius: "Within",
     radiusKm: (r: number) => `${r} km`,
+    view: "Show results as",
+    viewList: "List",
+    viewMap: "Map",
+    clearPoint: "Search all of Egypt",
+    mapLabel: "Map of available donations",
+    mapHint: "Click anywhere on the map to search around it, or on a number to see the donations in that area.",
+    mapHintSearching: (r: number) =>
+      `Searching within ${r} km of the point. Click somewhere else on the map to move it.`,
+    mapCapped: (count: number) => `The map shows the first ${count} results; narrow the search to see the rest.`,
+    mapEmpty: "No donations available here. Widen the circle or click somewhere else.",
+    mapPick: "Press any number on the map and the donations in that area show up here.",
+    mapArea: (district: string, count: number) =>
+      count === 1 ? `1 donation around ${district}` : `${count} donations around ${district}`,
     locating: "Finding your location…",
     locationDenied: "We can't get your location. Allow location in the browser, or pick a governorate.",
     empty:
@@ -794,7 +807,15 @@ export const en: Dict = {
 
   admin: {
     title: "Admin",
-    tabs: { verifications: "Verification", reports: "Reports", users: "Users", audit: "Audit log" },
+    tabs: {
+      overview: "Overview",
+      verifications: "Verification",
+      reports: "Reports",
+      users: "Users",
+      catalog: "Medicines",
+      ingredients: "Banned list",
+      audit: "Audit log",
+    },
     verificationsEmpty: "No documents waiting.",
     document: "Document",
     approve: "Verify",
@@ -818,6 +839,82 @@ export const en: Dict = {
       "Open the document and check it is a valid practice licence or pharmacy licence before you verify.",
     reporter: "Reported by",
     usersEmpty: "No users match this search.",
+    overview: {
+      verifications: (count: number) =>
+        count === 0
+          ? "No verification requests"
+          : count === 1
+            ? "1 verification request waiting"
+            : `${count} verification requests waiting`,
+      reports: (count: number) =>
+        count === 0 ? "No open reports" : count === 1 ? "1 open report" : `${count} open reports`,
+      verificationsWhy: "A doctor or pharmacy can't start until you verify them, so these come first.",
+      reportsWhy: "Reports change trust scores and can suspend an account, so look at them early.",
+      open: "Open",
+      clearTitle: "Nothing is waiting on you",
+      clearBody: "Every verification request and report is decided. The platform and shortages are below.",
+      waiting: "Waiting on you",
+      yourTurn: "Your turn",
+      none: "Done",
+      platform: "The platform now",
+      shortages: "Governorates with the biggest shortages",
+      allGovernorates: "All governorates",
+    },
+    catalog: {
+      bannedLead:
+        "A banned ingredient stops any medicine that contains it from being listed, and cancels open listings of those medicines at once. Every change is written to the audit log.",
+      bannedNow: "Banned now",
+      bannedEmpty: "Nothing is banned.",
+      banTitle: "Ban an ingredient",
+      ingredientSearch: "Search by active ingredient",
+      ingredientNone: (q: string) => `No allowed ingredient matches "${q}". If it is missing, add it below.`,
+      inMedicines: (count: number) =>
+        count === 0 ? "In no medicine" : count === 1 ? "In 1 medicine" : `In ${count} medicines`,
+      bannedChip: "Banned",
+      ban: "Ban",
+      banQuestion: (name: string, medicines: number) =>
+        medicines === 0
+          ? `Ban ${name}? No medicine contains it yet, but any medicine added with it can't be listed.`
+          : `Ban ${name}? Every open listing of the ${medicines} ${medicines === 1 ? "medicine" : "medicines"} that contain it will be cancelled, and no one can list them again.`,
+      banned: (name: string, cancelled: number) =>
+        cancelled === 0 ? `${name} is banned.` : `${name} is banned, and ${cancelled} open listings were cancelled.`,
+      unban: "Lift the ban",
+      unbanQuestion: (name: string) => `Lift the ban on ${name}? Listings it cancelled stay cancelled.`,
+      unbanned: (name: string) => `${name} is allowed again.`,
+      addIngredient: "Add an active ingredient",
+      ingredientName: "Active ingredient",
+      ingredientHint: "In English as on the pack, for example Paracetamol.",
+      ingredientAdded: (name: string) => `${name} added.`,
+      catalogLead:
+        "The medicines donors choose from. Alternatives are medicines with the same ingredients at the same strengths, so always write strengths the same way.",
+      medicines: "Medicines",
+      medicineSearch: "Search by medicine or ingredient",
+      medicinesEmpty: "No medicines match this search.",
+      addMedicine: "Add a medicine",
+      editMedicine: "Edit the medicine",
+      brandName: "Brand name",
+      coldChain: "Needs refrigeration",
+      coldChainHint: "Handed over through a partner pharmacy only.",
+      prescription: "Prescription",
+      noPrescription: "No prescription",
+      prescriptionHint: "Any medicine in this category needs a prescription to be requested.",
+      ingredients: "Active ingredients",
+      ingredientN: (i: number) => `Ingredient ${i}`,
+      strength: "Strength",
+      strengthHint: "Write the strength as a number, a space and a unit, like 500 mg, so alternatives match.",
+      addLine: "Another ingredient",
+      removeIngredient: (i: number) => `Remove ingredient ${i}`,
+      containsBanned: (names: string) =>
+        `This medicine contains a banned ingredient (${names}), so no one can donate it.`,
+      medicineAdded: (name: string) => `${name} added.`,
+      medicineSaved: (name: string) => `${name} saved.`,
+      categories: "Categories",
+      categoriesLead: "The category decides whether a medicine needs a prescription.",
+      addCategory: "Add a category",
+      editCategory: "Edit the category",
+      categoryName: "Category name",
+      categorySaved: (name: string) => `${name} saved.`,
+    },
   },
 
   forms: {

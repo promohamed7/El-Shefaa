@@ -42,6 +42,8 @@ const doctor = () => import("@/features/doctor/DoctorPages");
 const blood = () => import("@/features/blood/BloodPages");
 const chat = () => import("@/features/chat/ChatPages");
 const admin = () => import("@/features/admin/AdminPages");
+const adminOverview = () => import("@/features/admin/OverviewPage");
+const adminCatalog = () => import("@/features/admin/CatalogPages");
 
 /** "/" is the landing page for visitors; signed-in users go straight to their home. */
 function Root() {
@@ -155,7 +157,10 @@ export const router = createBrowserRouter([
             path: "admin",
             element: <AdminArea />,
             children: [
-              { index: true, ...page(admin, "AdminVerificationsPage") },
+              { index: true, ...page(adminOverview, "AdminOverviewPage") },
+              { path: "verifications", ...page(admin, "AdminVerificationsPage") },
+              { path: "catalog", ...page(adminCatalog, "AdminCatalogPage") },
+              { path: "ingredients", ...page(adminCatalog, "AdminIngredientsPage") },
               { path: "reports", ...page(admin, "AdminReportsPage") },
               { path: "users", ...page(admin, "AdminUsersPage") },
               { path: "audit", ...page(admin, "AdminAuditPage") },
