@@ -1,6 +1,6 @@
-# Shefaa – Backend (BE1: Tech Lead & Platform)
+# Shefaa – Backend
 
-ASP.NET Core Web API on .NET 10 with EF Core and SQL Server. This repo covers BE1 tasks BE1-02 to BE1-13, plus tests, CI and this README.
+ASP.NET Core Web API on .NET 10 with EF Core and SQL Server. It covers BE1 (platform: accounts, profiles, verification, admin, trust, OTP, impact), BE2 (medicine and equipment donations) and BE3 (care and notifications), plus tests, CI and this README.
 
 ## Requirements
 
@@ -14,9 +14,9 @@ ASP.NET Core Web API on .NET 10 with EF Core and SQL Server. This repo covers BE
 |---|---|
 | `Shefaa.Core` | Entities, enums, role names, repository and unit-of-work interfaces. No EF or web references. |
 | `Shefaa.Data` | `ShefaaDbContext` (SQL Server), generic repository, unit of work, identity seeding. |
-| `Shefaa.Services` | Business logic: accounts, profiles, verification, admin, audit, ratings, reports, trust score. |
+| `Shefaa.Services` | Business logic: accounts, profiles, verification, admin, audit, ratings, reports, trust score (BE1); catalog, listings, requests, chat, needs (BE2); consultations, notifications, blood, jobs, triage, heatmap (BE3). |
 | `Shefaa.API` | Controllers, validation (FluentValidation), global error handling (ProblemDetails), Swagger, JWT. |
-| `Shefaa.Tests` | xUnit unit tests (`Unit/`) and repository tests on SQLite in memory (`Integration/`). |
+| `Shefaa.Tests` | xUnit unit tests (`Unit/`) and service + repository tests on SQLite in memory (`Integration/`). |
 
 Layers depend downward only: API → Services → Core, and API → Data → Core.
 
@@ -57,13 +57,14 @@ The solution file is `Shefaa.slnx` (created by .NET 10). Use it in every `dotnet
    dotnet ef migrations add InitialCreate --project src/Shefaa.Data --startup-project src/Shefaa.API
    ```
    The API applies pending migrations on startup (`Database.MigrateAsync`).
-3. **Run.** Start `Shefaa.API` from Visual Studio (https profile). Swagger opens at `/swagger`.
+3. **Run.** Start `Shefaa.API` from Visual Studio (https profile). Swagger opens at `/swagger`. Sign in with `POST /api/auth/login`, press **Authorize** and paste the `accessToken`.
 4. **Tests.** `dotnet test` or Test Explorer.
 5. **GitHub (BE1-01).** Create the repo, `develop` and `main` branches, and protect both (pull request required, one reviewer, CI must pass). Commit the `.github` folder.
 6. **Azure (BE1-17).** Create an App Service and an Azure SQL database. Put the publish profile into the repo secret `AZURE_WEBAPP_PUBLISH_PROFILE` and the app name into `AZURE_WEBAPP_NAME`. Set `ConnectionStrings:Default`, `Jwt:*`, `Cors:AllowedOrigins` and `App:BaseUrl` as App Service settings. Do not put secrets in `appsettings.json`.
 7. **Email (BE3-07).** Without a key, `LoggingEmailSender` only writes to the log. For real email set `SendGrid:ApiKey` and `SendGrid:FromEmail` (user secrets or App Service settings).
 8. **AI triage (BE3-09, optional).** Set `Triage:ApiKey` (Anthropic) to use Claude. Without it, the triage endpoint runs on keyword rules.
-9. **Background jobs (BE3-08).** Hangfire uses the same SQL Server database (schema `HangFire`, created on first start). The dashboard is at `/hangfire` in Development, local requests only.
+9. **SMS (BE1-14).** Without settings, SMS (OTP codes, urgent alerts) is written to the log. For real SMS set `Twilio:AccountSid`, `Twilio:AuthToken` and `Twilio:FromNumber`.
+10. **Background jobs (BE3-08).** Hangfire uses the same SQL Server database (schema `HangFire`, created on first start). The dashboard is at `/hangfire` in Development, local requests only.
 
 ## Endpoints (BE1)
 
@@ -83,6 +84,9 @@ The solution file is `Shefaa.slnx` (created by .NET 10). Use it in every `dotnet
 | POST | `/api/verification` | user | Submit a verification document |
 | POST | `/api/reviews` | user | Rate another user (1–5) |
 | POST | `/api/reports` | user | Report a user or content |
+| POST | `/api/otp/send` | user | Send a 6-digit code to a phone number (rate limited) |
+| POST | `/api/otp/verify` | user | Confirm the phone number with the code |
+| GET | `/api/impact` | anonymous | Landing page counters: donors, verified doctors, verified partners |
 | GET | `/api/admin/users?search=` | Admin | Search users |
 | PUT | `/api/admin/users/{id}/status` | Admin | Active, Warned, Suspended or Blocked |
 | GET | `/api/admin/verifications/pending` | Admin | Verification queue |
@@ -114,10 +118,11 @@ Consultations, doctor queue and sessions, notifications (in-app, email, SMS), bl
 - **Catalog and banned list.** BE1-11 mentions admin APIs for the catalog and banned list. Those entities (Medicine, Category, ActiveIngredient, BannedSubstance) belong to BE2-01 and are not in this repo yet.
 - **Allergies and listing context on reviews** depend on BE2 entities and are added when those land. Consultation context on reviews (`Review.ConsultationId`) was added in BE3-03.
 - **Verification approval** verifies every profile the user has (doctor and/or partner). Splitting this needs a target type on `VerificationDocument`.
-- **One rating per reviewer and reviewee** (assumption, see `ReviewService`).
+- **One general rating per reviewer and reviewee** (`/api/reviews`). Ratings given through a consultation (BE3-03) are separate: one per consultation. Both count in the trust score.
 - **Trust score:** no ratings starts at 50, each rating maps 1–5 to 0–100, each upheld report subtracts 10 (`TrustScoreCalculator`). The team plan marks this as Should, but it is implemented.
-- **Phone OTP (BE1-14) and impact statistics (BE1-15)** are not included. They are Should items and need Twilio and BE2 data.
-- **Swagger:** XML comments are included. The Swagger UI does not have an Authorize button yet; add one when needed.
+- **Phone OTP (BE1-14)** uses Twilio when configured, otherwise the code is written to the log. **Impact statistics (BE1-15)** count accounts by role.
+- **Swagger:** XML comments are included, and the **Authorize** button takes the JWT access token.
+- **Rate limit on sign-in:** 5 attempts per IP every 15 minutes (login, forgot and reset password, OTP send and verify). A whole team testing from one network shares that limit; restart the API to reset it during a demo.
 
 ## Migration notes
 

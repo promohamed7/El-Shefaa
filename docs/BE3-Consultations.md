@@ -72,7 +72,7 @@ A user with a **verified** `DoctorProfile` (BE1-09: an admin approves the docume
 - Once a doctor answers, the question leaves the queue; only that doctor can add follow-ups. Other doctors get 404 for it.
 - Doctors in the queue can open the question's attachments (`CanViewAsync` in `ConsultationService`).
 - The rating also recalculates the doctor's trust score with BE1's `ITrustScoreService`. The doctor profile's average uses consultation ratings only.
-- Note for BE1: `ReviewService` allows one rating per reviewer and reviewee. Because consultation ratings are `Review` rows too, a patient who rated a doctor through a consultation cannot also rate them through `/api/reviews`.
+- Consultation ratings are `Review` rows with `ConsultationId` set. BE1's `ReviewService` allows one general rating per reviewer and reviewee and ignores consultation ratings in that check, so the two kinds do not block each other. Both count in the trust score.
 
 ---
 

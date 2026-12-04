@@ -30,9 +30,10 @@ public class ReviewService(IUnitOfWork uow, ITrustScoreService trust) : IReviewS
 
         var repo = uow.Repository<Review>();
 
-        // Assumption: one rating per reviewer and reviewee. Revisit when BE2/BE3 add listing and consultation context.
+        // One general rating per reviewer and reviewee. Ratings given through a consultation (BE3-03) have their own
+        // rule (one per consultation), so they do not block a general rating and are not blocked by it.
         var alreadyRated = await repo.Query()
-            .AnyAsync(r => r.ReviewerId == reviewerId && r.RevieweeId == request.RevieweeId, ct);
+            .AnyAsync(r => r.ReviewerId == reviewerId && r.RevieweeId == request.RevieweeId && r.ConsultationId == null, ct);
 
         if (alreadyRated)
         {
