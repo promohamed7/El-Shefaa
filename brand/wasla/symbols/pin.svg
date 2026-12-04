@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Pin"><title>Pin</title>
+<defs><clipPath id="s"><path d="M24 43C24 43 9 29 9 19A15 15 0 0 1 39 19C39 29 24 43 24 43Z"></path></clipPath><clipPath id="l"><path d="M-10 -10H24V58H-10Z"></path></clipPath><clipPath id="r"><path clip-rule="evenodd" d="M-40 -40H90V90H-40ZM-10 -10H24V58H-10Z"></path></clipPath></defs>
+<path d="M24 43C24 43 9 29 9 19A15 15 0 0 1 39 19C39 29 24 43 24 43Z" fill="#B7B6A9"></path>
+<g clip-path="url(#s)"><path d="M-10 -10H24V58H-10Z" fill="#333832"></path></g>
+<g clip-path="url(#l)" stroke="#B7B6A9" stroke-width="3"></g><g clip-path="url(#r)" stroke="#333832" stroke-width="3"></g>
+<g clip-path="url(#s)"><path d="M-10 -10H24V58H-10Z" stroke="#F2F0EA" stroke-width="1.3"></path></g>
+<path d="M24 43C24 43 9 29 9 19A15 15 0 0 1 39 19C39 29 24 43 24 43Z" stroke="#333832" stroke-width="3"></path>
+</svg>

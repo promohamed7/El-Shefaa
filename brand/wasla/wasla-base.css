@@ -1,0 +1,137 @@
+/*
+ * Wasla base styles for the web app. Import after tokens.css:
+ *   import "./brand/wasla/tokens.css";
+ *   import "./brand/wasla/wasla-base.css";
+ * Every value comes from a token; the rules follow IDENTITY.md (one signal per view, no resting shadows,
+ * no divider rules, pills for buttons and chips, 44px targets, logical properties for RTL).
+ */
+
+/* ---- Page ---- */
+html { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--text-body);
+  caret-color: var(--ink);
+  accent-color: var(--signal);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 { font: var(--text-display-lg); margin: 0 0 var(--space-4); }
+h2 { font: var(--text-title); margin: 0 0 var(--space-3); }
+h3 { font: var(--text-heading); margin: 0 0 var(--space-2); }
+p { margin: 0 0 var(--space-3); }
+small, .meta { font: var(--text-body-sm); color: var(--ink-muted); }
+
+a { color: var(--link); text-underline-offset: 3px; }
+
+::selection { background: var(--signal-tint); color: var(--on-signal-tint); }
+[data-theme="dark"] ::selection { background: var(--signal); color: var(--on-signal); }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Latin words, numbers and URLs inside Arabic lines: wrap them in <bdi> or give them this class. */
+.isolate { unicode-bidi: isolate; }
+
+/* ---- Layout ---- */
+.page { max-width: 1120px; margin-inline: auto; padding-inline: var(--space-5); padding-block: var(--space-6); }
+.section + .section { margin-block-start: var(--space-7); }   /* space, never a rule, between sections */
+.stack > * + * { margin-block-start: var(--space-4); }
+.row { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
+
+/* ---- Cards: depth by a step in tone, no shadow at rest ---- */
+.card {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+.card--sunken { background: var(--surface-sunken); }
+.panel { background: var(--surface); border-radius: var(--radius-lg); padding: var(--space-6); }
+
+/* ---- Buttons: pills, 44px targets. Use .btn--primary once per view. ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: var(--size-target); min-width: var(--size-target);
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-control);
+  background: transparent;
+  color: var(--ink);
+  font: var(--text-label);
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform var(--duration-press) var(--ease-out), background-color var(--duration-hover) var(--ease-out);
+}
+.btn:active { transform: scale(0.97); }
+.btn--primary { background: var(--signal); color: var(--on-signal); border-color: transparent; }
+.btn--quiet { border-color: transparent; background: var(--surface-sunken); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(.btn--primary):hover { background: var(--surface-sunken); }
+}
+
+/* ---- Chips and badges ---- */
+.chip {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font: var(--text-label);
+}
+.chip--new { background: var(--signal-tint); color: var(--on-signal-tint); }
+.chip--alert { background: var(--alert-tint); color: var(--on-alert-tint); }   /* always with a word, never colour alone */
+
+/* ---- Forms ---- */
+.field { display: grid; gap: var(--space-1); }
+.field label { font: var(--text-label); }
+.input, .select, .textarea {
+  min-height: var(--size-target);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--text-body);
+}
+.textarea { padding-block: var(--space-2); min-height: 120px; resize: vertical; }
+.field .hint { font: var(--text-body-sm); color: var(--ink-muted); }
+.field .error { font: var(--text-body-sm); color: var(--alert); }
+
+/* ---- Alerts (emergency message, errors) ---- */
+.notice {
+  display: flex; gap: var(--space-3); align-items: flex-start;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+.notice--alert { background: var(--alert-tint); color: var(--on-alert-tint); }
+.notice--alert strong { font: var(--text-heading); display: block; }
+
+/* ---- Tables: line-subtle only inside tables ---- */
+.table { width: 100%; border-collapse: collapse; font: var(--text-body-sm); }
+.table th { text-align: start; font: var(--text-label); background: var(--surface-sunken); padding: var(--space-2) var(--space-3); }
+.table td { padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--line-subtle); }
+
+/* ---- Logo ---- */
+.logo { display: block; height: var(--size-logo-min); width: auto; }
+.logo--lg { height: 56px; }
+.mark { display: block; height: var(--size-mark-min); width: auto; }
+.symbol { width: 24px; height: 24px; }
+.symbol--md { width: 32px; height: 32px; }
+.symbol--lg { width: 48px; height: 48px; }
+
+/* ---- Menus, popovers and dialogs: the only things with a shadow ---- */
+.popover, .dialog { background: var(--surface); border-radius: var(--radius-md); box-shadow: var(--shadow-float); }
+
+/* ---- Accessibility preferences ---- */
+@media (prefers-contrast: more) {
+  :root { --line-subtle: var(--line-control); --ink-muted: var(--ink); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+  .btn:active { transform: none; }
+}
