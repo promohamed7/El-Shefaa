@@ -15,10 +15,12 @@ public class AdminCatalogController(ICatalogAdminService catalog) : ApiControlle
 {
     /// <summary>Lists active ingredients (first 200 by name), each with whether it is banned and how many medicines contain it.</summary>
     /// <param name="query">Part of an ingredient name. Empty lists all.</param>
+    /// <param name="banned">true for the banned list only, false for allowed ingredients only. Empty lists both.</param>
     /// <param name="ct">Cancels the request when the client disconnects.</param>
     [HttpGet("ingredients")]
-    public async Task<ActionResult<IReadOnlyList<IngredientDto>>> Ingredients([FromQuery] string? query, CancellationToken ct) =>
-        Ok(await catalog.ListIngredientsAsync(query, ct));
+    public async Task<ActionResult<IReadOnlyList<IngredientDto>>> Ingredients(
+        [FromQuery] string? query, [FromQuery] bool? banned, CancellationToken ct) =>
+        Ok(await catalog.ListIngredientsAsync(query, banned, ct));
 
     /// <summary>Adds an active ingredient. Returns 409 when the name exists.</summary>
     [HttpPost("ingredients")]

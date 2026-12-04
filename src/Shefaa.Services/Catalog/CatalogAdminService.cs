@@ -12,7 +12,8 @@ namespace Shefaa.Services.Catalog;
 /// <summary>Admin management of the catalog and the banned list (BE2-16, FR-046, FR-012). Every change is audited.</summary>
 public interface ICatalogAdminService
 {
-    Task<IReadOnlyList<IngredientDto>> ListIngredientsAsync(string? query, CancellationToken ct = default);
+    /// <summary>Ingredients by name (first 200), optionally only the banned ones or only the allowed ones.</summary>
+    Task<IReadOnlyList<IngredientDto>> ListIngredientsAsync(string? query, bool? banned = null, CancellationToken ct = default);
 
     Task<IngredientDto> AddIngredientAsync(string adminId, string name, CancellationToken ct = default);
 
@@ -35,12 +36,13 @@ public interface ICatalogAdminService
 public class CatalogAdminService(IUnitOfWork uow, ICatalogService catalog, IAuditService audit) : ICatalogAdminService
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<IngredientDto>> ListIngredientsAsync(string? query, CancellationToken ct = default)
+    public async Task<IReadOnlyList<IngredientDto>> ListIngredientsAsync(string? query, bool? banned = null, CancellationToken ct = default)
     {
-        var banned = uow.Repository<BannedSubstance>().Query();
+        var bans = uow.Repository<BannedSubstance>().Query();
         var ingredients = uow.Repository<ActiveIngredient>().Query();
         var term = query?.Trim();
         if (!string.IsNullOrEmpty(term)) ingredients = ingredients.Where(i => i.Name.Contains(term));
+        if (banned is not null) ingredients = ingredients.Where(i => bans.Any(b => b.ActiveIngredientId == i.Id) == banned);
 
         return await ingredients
             .OrderBy(i => i.Name)
@@ -48,7 +50,7 @@ public class CatalogAdminService(IUnitOfWork uow, ICatalogService catalog, IAudi
             .Select(i => new IngredientDto(
                 i.Id,
                 i.Name,
-                banned.Any(b => b.ActiveIngredientId == i.Id),
+                bans.Any(b => b.ActiveIngredientId == i.Id),
                 uow.Repository<MedicineIngredient>().Query().Count(m => m.ActiveIngredientId == i.Id)))
             .ToListAsync(ct);
     }

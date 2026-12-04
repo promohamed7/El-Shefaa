@@ -59,7 +59,7 @@ Admins manage the catalog and the banned list (FR-046, FR-012, US-018). All rout
 
 | Method | Route | Purpose |
 |---|---|---|
-| GET | `/api/admin/catalog/ingredients?query=` | Ingredients (first 200), each with `isBanned` and `medicineCount` |
+| GET | `/api/admin/catalog/ingredients?query=&banned=` | Ingredients (first 200), each with `isBanned` and `medicineCount`; `banned=true` lists only the banned list |
 | POST | `/api/admin/catalog/ingredients` | Add an ingredient `{ name }` (409 if the name exists) |
 | POST | `/api/admin/catalog/ingredients/{id}/ban` | Ban it. Returns `{ activeIngredientId, cancelledListings }` (409 if already banned) |
 | DELETE | `/api/admin/catalog/ingredients/{id}/ban` | Lift the ban (404 if not banned) |

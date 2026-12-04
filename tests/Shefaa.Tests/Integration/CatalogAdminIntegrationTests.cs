@@ -68,6 +68,11 @@ public class CatalogAdminIntegrationTests : IDisposable
 
         Assert.Contains(list, i => i.Name == "Tramadol" && i.IsBanned);
         Assert.Contains(list, i => i.Name == "Paracetamol" && !i.IsBanned && i.MedicineCount == 4);
+
+        var bannedOnly = await _admin.ListIngredientsAsync(null, banned: true);
+        Assert.Equal(6, bannedOnly.Count);
+        Assert.All(bannedOnly, i => Assert.True(i.IsBanned));
+        Assert.DoesNotContain(await _admin.ListIngredientsAsync(null, banned: false), i => i.IsBanned);
     }
 
     [Fact]
