@@ -70,6 +70,7 @@ public class AuthController(IAuthService auth, IConfiguration configuration) : A
     }
 
     /// <summary>Starts password recovery. Always returns 202, so it does not reveal which emails exist.</summary>
+    [EnableRateLimiting("auth")]
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword(
         [FromBody] ForgotPasswordRequest request,
@@ -84,6 +85,7 @@ public class AuthController(IAuthService auth, IConfiguration configuration) : A
     }
 
     /// <summary>Sets a new password using the reset token and ends existing sessions.</summary>
+    [EnableRateLimiting("auth")]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword(
         [FromBody] ResetPasswordRequest request,
