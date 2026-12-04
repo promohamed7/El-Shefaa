@@ -27,17 +27,21 @@ using Shefaa.Services.Blood;
 
 namespace Shefaa.Services;
 
-/// <summary>Registration for the BE1 service layer.</summary>
+/// <summary>Registration for the service layer (BE1, BE2 and BE3).</summary>
 public static class DependencyInjection
 {
-    /// <summary>Binds the Jwt section and registers every BE1 service.</summary>
+    /// <summary>Binds the Jwt section and registers every service.</summary>
     public static IServiceCollection AddServicesLayer(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
 
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<IEmailSender, LoggingEmailSender>();
+        // Email: SendGrid when SendGrid:ApiKey is set (BE3-07), otherwise log the message (development only).
+        var sendGrid = configuration.GetSection("SendGrid").Get<SendGridOptions>() ?? new SendGridOptions();
+        services.AddScoped<IEmailSender>(sp => string.IsNullOrWhiteSpace(sendGrid.ApiKey)
+            ? new LoggingEmailSender(sp.GetRequiredService<ILogger<LoggingEmailSender>>())
+            : new SendGridEmailSender(sendGrid));
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<IVerificationService, VerificationService>();
         services.AddScoped<IAuditService, AuditService>();
@@ -74,7 +78,11 @@ public static class DependencyInjection
         services.AddScoped<IDoctorService, DoctorService>();
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<INotificationService, NotificationService>();
-        services.AddScoped<INotificationDispatcher, InAppNotificationDispatcher>();
+        services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
+        services.AddScoped<INotificationChannel, InAppChannel>();
+        services.AddScoped<INotificationChannel, EmailChannel>();
+        services.AddScoped<INotificationChannel, SmsChannel>();
+        services.AddSingleton(new NotificationOptions { AppBaseUrl = configuration["App:BaseUrl"] ?? string.Empty });
         services.TryAddSingleton<INotificationPusher, NullNotificationPusher>();
         services.AddScoped<IDonationNotifications, DonationNotifications>();
         services.AddSingleton(new BloodOptions());

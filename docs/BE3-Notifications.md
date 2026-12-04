@@ -44,3 +44,32 @@ BE2's services were not changed: the API calls `IDonationNotifications` after BE
 - **Delivery never breaks the action.** If a push fails, it is logged and the notification stays in the list.
 - `INotificationPusher` is an interface in the services layer; the API implements it with `IHubContext<NotificationHub>` (`SignalRNotificationPusher`). Services stay free of ASP.NET, and tests use `NullNotificationPusher`.
 - Title and body are stripped of HTML and truncated to the column sizes.
+
+---
+
+# BE3-07: Email and SMS channels (Strategy pattern)
+
+`NotificationService` still saves every notification first. Delivery then goes through `NotificationDispatcher`, which asks each `INotificationChannel` whether the message is for it:
+
+| Channel | When | Where to |
+|---|---|---|
+| `InAppChannel` | always | SignalR `/hubs/notifications` |
+| `EmailChannel` | urgent messages, and `RequestAccepted`, `ConsultationAnswered`, `SessionBooked`, `SessionCancelled`, `SessionCompleted`, `BloodResponseReceived`, `ListingExpiring`, `ReservationReleased` | the user's **confirmed** email, with the full link (`App:BaseUrl` + link) |
+| `SmsChannel` | urgent messages only (critical blood requests and their responses) | the user's **confirmed** phone (BE1-14 OTP) |
+
+- A failing channel is logged and does not stop the others or the action that caused the notification.
+- Adding a channel (for example web push) means one new class and one DI line; the services that send notifications do not change.
+- `NotificationMessage.Urgent` marks time-critical messages.
+
+## Providers
+- **Email:** `SendGridEmailSender` calls the SendGrid v3 REST API with `HttpClient`, like BE1's Twilio sender (no extra package). It is registered when `SendGrid:ApiKey` is set and replaces BE1's `LoggingEmailSender`, so account confirmation and password reset emails use it too. Without a key, emails are written to the log (development).
+- **SMS:** BE1's `ISmsSender` (Twilio when `Twilio:AccountSid` is set, otherwise the log).
+
+## Configuration (user-secrets or App Service settings, never in appsettings.json)
+```
+SendGrid:ApiKey      = SG.xxxxx
+SendGrid:FromEmail   = a sender verified in SendGrid
+SendGrid:FromName    = Shefaa
+Twilio:AccountSid / Twilio:AuthToken / Twilio:FromNumber   (BE1)
+App:BaseUrl          = https://<frontend>
+```
