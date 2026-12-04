@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Microsoft.OpenApi;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -94,7 +95,7 @@ builder.Services.AddSignalR();
 builder.Services.AddSingleton<Shefaa.Services.Notifications.INotificationPusher, SignalRNotificationPusher>();
 builder.Services.AddSingleton<IImageTextReader, TesseractTextReader>();
 
-// Rate limiting for sign-in and password recovery: 5 attempts per IP every 15 minutes (brute-force protection).
+// Rate limiting for sign-in, password recovery and phone OTP: 5 attempts per IP every 15 minutes (brute-force protection).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -132,6 +133,19 @@ builder.Services.AddSwaggerGen(options =>
     options.SwaggerDoc("v1", new() { Title = "Shefaa API", Version = "v1" });
     var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
     options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, xmlFile), includeControllerXmlComments: true);
+
+    // "Authorize" button: paste the access token from /api/auth/login once, and Swagger sends it on every call.
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Access token from POST /api/auth/login (without the word Bearer).",
+    });
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
+    });
 });
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
