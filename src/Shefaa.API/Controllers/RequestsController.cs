@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shefaa.Core.Enums;
@@ -6,13 +6,14 @@ using Shefaa.Services.Contracts;
 using Shefaa.Services.Requests;
 using Shefaa.Services.Common;
 using Shefaa.Services.Listings;
+using Shefaa.Services.Notifications;
 
 namespace Shefaa.API.Controllers;
 
 /// <summary>Donation requests: seekers ask for listings, donors see who asked (BE2-08, FR-020, FR-023).</summary>
 [ApiController]
 [Authorize]
-public class RequestsController(IRequestService requests) : ApiControllerBase
+public class RequestsController(IRequestService requests, IDonationNotifications notify) : ApiControllerBase
 {
     /// <summary>
     /// Requests a listing (multipart form). The listing must be Available or Requested and not the caller's own.
@@ -45,6 +46,7 @@ public class RequestsController(IRequestService requests) : ApiControllerBase
         try
         {
             var created = await requests.CreateAsync(CurrentUserId, listingId, input, upload, ct);
+            await notify.RequestCreatedAsync(created.Id, ct); // BE3-02: tell the donor
             return Created("api/requests/mine", created);
         }
         finally
@@ -89,14 +91,21 @@ public class RequestsController(IRequestService requests) : ApiControllerBase
     /// requests are declined and a chat opens, all in one transaction. Returns 409 when it cannot be accepted.
     /// </summary>
     [HttpPut("api/requests/{id:int}/accept")]
-    public async Task<ActionResult<AcceptedRequestDto>> Accept(int id, CancellationToken ct) =>
-        Ok(await requests.AcceptAsync(CurrentUserId, id, ct));
+    public async Task<ActionResult<AcceptedRequestDto>> Accept(int id, CancellationToken ct)
+    {
+        // BE3-02: remember who was waiting, so the seekers declined by this acceptance are told why.
+        var pendingBefore = await notify.PendingOnSameListingAsync(id, ct);
+        var accepted = await requests.AcceptAsync(CurrentUserId, id, ct);
+        await notify.RequestAcceptedAsync(id, pendingBefore, ct);
+        return Ok(accepted);
+    }
 
     /// <summary>The donor declines a pending request on their own listing. Returns 409 when it is not pending.</summary>
     [HttpPut("api/requests/{id:int}/decline")]
     public async Task<IActionResult> Decline(int id, CancellationToken ct)
     {
         await requests.DeclineAsync(CurrentUserId, id, ct);
+        await notify.RequestDeclinedAsync(id, ct); // BE3-02: tell the seeker
         return NoContent();
     }
 

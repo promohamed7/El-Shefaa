@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Shefaa.Services.Common;
 
-/// <summary>Sends transactional email. The SendGrid implementation arrives with BE3-07.</summary>
+/// <summary>Sends transactional email. <see cref="SendGridEmailSender"/> in production (BE3-07).</summary>
 public interface IEmailSender
 {
     Task SendAsync(string to, string subject, string body, CancellationToken ct = default);

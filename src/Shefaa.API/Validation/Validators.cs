@@ -6,7 +6,7 @@ namespace Shefaa.API.Validation;
 /// <summary>Blood types accepted across the platform (FR-007, BE1-08).</summary>
 public static class BloodTypes
 {
-    public static readonly string[] All = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+    public static readonly string[] All = [.. Shefaa.Core.Constants.BloodGroups.All]; // one list for the platform (BE3-06)
 }
 
 /// <summary>Shared password rule for registration and reset (BE1-08).</summary>

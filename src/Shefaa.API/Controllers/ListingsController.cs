@@ -1,11 +1,12 @@
-﻿using FluentValidation;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shefaa.Core.Enums;
 using Shefaa.Services.Contracts;
 using Shefaa.Services.Listings;
 using Shefaa.Services.Common;
-
+using Shefaa.Services.Jobs;
+using Hangfire;
 
 namespace Shefaa.API.Controllers;
 
@@ -13,7 +14,7 @@ namespace Shefaa.API.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/listings")]
-public class ListingsController(IListingService listings) : ApiControllerBase
+public class ListingsController(IListingService listings, IBackgroundJobClient jobs) : ApiControllerBase
 {
     /// <summary>Creates a donation listing (medicine or equipment). The new listing starts as Available.</summary>
     [HttpPost]
@@ -26,6 +27,10 @@ public class ListingsController(IListingService listings) : ApiControllerBase
         if (!check.IsValid) return ValidationFailed(check);
 
         var created = await listings.CreateAsync(CurrentUserId, request, ct);
+
+        // BE3-08: tell the seekers waiting for this medicine, in the background so the donor does not wait.
+        jobs.Enqueue<IMaintenanceJobs>(j => j.NotifyMatchingNeedsAsync(created.Id, CancellationToken.None));
+
         return Created($"api/listings/mine/{created.Id}", created);
     }
 

@@ -13,10 +13,18 @@ using Shefaa.Services.Handovers;
 using Shefaa.Services.Listings.Handover;
 using Shefaa.Services.Needs;
 using Shefaa.Services.Requests;
+using Microsoft.Extensions.Logging.Abstractions;
+using Shefaa.Services.Blood;
+using Shefaa.Services.Consultations;
+using Shefaa.Services.Contracts;
+using Shefaa.Services.Jobs;
+using Shefaa.Services.Moderation;
+using Shefaa.Services.Notifications;
+using Shefaa.Services.Shortages;
 
 namespace Shefaa.Tests.Integration;
 
-/// <summary>The real model on SQLite, minus the one SQL Server check that SQLite's LIKE cannot run.</summary>
+/// <summary>The real model on SQLite, minus the SQL Server checks SQLite cannot evaluate the same way.</summary>
 internal sealed class TestDbContext(DbContextOptions<ShefaaDbContext> options) : ShefaaDbContext(options)
 {
     protected override void OnModelCreating(ModelBuilder b)
@@ -25,6 +33,9 @@ internal sealed class TestDbContext(DbContextOptions<ShefaaDbContext> options) :
 
         // SQLite's LIKE has no [0-9] character classes, so the handover-code check cannot run here.
         b.Entity<DonationListing>().Metadata.RemoveCheckConstraint("CK_DonationListings_HandoverCode");
+
+        // SQLite stores decimal as TEXT, so "75.00" BETWEEN 0 AND 100 compares as text and fails. SQL Server is fine.
+        b.Entity<ApplicationUser>().Metadata.RemoveCheckConstraint("CK_AspNetUsers_TrustScore");
     }
 }
 
@@ -62,6 +73,12 @@ internal sealed class TestDb : IDisposable
         Users = Substitute.For<UserManager<ApplicationUser>>(
             Substitute.For<IUserStore<ApplicationUser>>(), null, null, null, null, null, null, null, null);
         Users.Users.Returns(Db.Users);
+        Users.FindByIdAsync(Arg.Any<string>()).Returns(ci => Db.Users.FindAsync(ci.Arg<string>()).AsTask());
+        Users.UpdateAsync(Arg.Any<ApplicationUser>()).Returns(async ci =>
+        {
+            await Db.SaveChangesAsync();
+            return IdentityResult.Success;
+        });
     }
 
     public void SeedCatalog() => CatalogSeeder.SeedAsync(Db).GetAwaiter().GetResult();
@@ -151,6 +168,42 @@ internal sealed class TestDb : IDisposable
     public ChatService Chat() => new(Uow, Users, Clock);
 
     public NeedService Needs(NeedOptions? options = null) => new(Uow, options ?? new NeedOptions(), Clock);
+
+    // ---- BE3: care and notifications ----
+
+    /// <summary>Every notification the services sent, in order, captured instead of being delivered.</summary>
+    public List<NotificationMessage> Sent { get; } = [];
+
+    /// <summary>The real notification service (saves rows); delivery goes to <see cref="Sent"/>.</summary>
+    public NotificationService Notifications()
+    {
+        var dispatcher = Substitute.For<INotificationDispatcher>();
+        dispatcher.DispatchAsync(Arg.Do<NotificationMessage>(Sent.Add), Arg.Any<NotificationDto>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        return new NotificationService(Uow, dispatcher, Clock, NullLogger<NotificationService>.Instance);
+    }
+
+    public ConsultationService Consultations(IFileStorage? storage = null) =>
+        new(Uow, storage ?? Substitute.For<IFileStorage>(), Users, new TrustScoreService(Uow, Users), Clock);
+
+    public DoctorService Doctors() => new(Uow, Users, Notifications(), Clock);
+
+    public SessionService Sessions() => new(Uow, Users, Notifications(), Clock);
+
+    public BloodService Blood(BloodOptions? options = null) => new(Uow, Users, Notifications(), options ?? new BloodOptions(), Clock);
+
+    public MaintenanceJobs Jobs(JobOptions? options = null) =>
+        new(Uow, Needs(), Notifications(), options ?? new JobOptions(), Clock, NullLogger<MaintenanceJobs>.Instance);
+
+    public ShortageService Shortages() => new(Uow, Clock);
+
+    /// <summary>Adds a user with a doctor profile (verified unless told otherwise).</summary>
+    public async Task AddDoctorAsync(string id, string specialty = "Cardiology", bool verified = true)
+    {
+        await AddUserAsync(id, "Dr " + id);
+        Db.DoctorProfiles.Add(new DoctorProfile { UserId = id, Specialty = specialty, IsVerified = verified });
+        await Db.SaveChangesAsync();
+    }
 
     public void Dispose()
     {

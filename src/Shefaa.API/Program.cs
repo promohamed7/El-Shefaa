@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Reflection;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -16,6 +17,7 @@ using Shefaa.Data.Seed;
 using Shefaa.Services;
 using Shefaa.Services.Auth;
 using Shefaa.API.Hubs;
+using Shefaa.API.Jobs;
 using Shefaa.API.Ocr;
 using Shefaa.Services.Ocr;
 
@@ -38,6 +40,7 @@ if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
 // ---- Data, services, identity ----
 builder.Services.AddDataLayer(connectionString);
 builder.Services.AddServicesLayer(builder.Configuration);
+builder.Services.AddBackgroundJobs(connectionString); // BE3-08: Hangfire
 
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
@@ -87,6 +90,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization();
 
 builder.Services.AddSignalR();
+// BE3-02: real-time notifications. Registered after AddServicesLayer, so it wins over the NullNotificationPusher fallback.
+builder.Services.AddSingleton<Shefaa.Services.Notifications.INotificationPusher, SignalRNotificationPusher>();
 builder.Services.AddSingleton<IImageTextReader, TesseractTextReader>();
 
 // Rate limiting for sign-in and password recovery: 5 attempts per IP every 15 minutes (brute-force protection).
@@ -100,6 +105,17 @@ builder.Services.AddRateLimiter(options =>
             {
                 PermitLimit = 5,
                 Window = TimeSpan.FromMinutes(15),
+                QueueLimit = 0,
+            }));
+
+    // Triage (BE3-09) may call a paid language model: 30 steps per user every 10 minutes.
+    options.AddPolicy("triage", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(10),
                 QueueLimit = 0,
             }));
 });
@@ -160,5 +176,7 @@ app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat");
+app.MapHub<NotificationHub>("/hubs/notifications");
+app.UseBackgroundJobs(); // BE3-08: recurring jobs and the development dashboard
 
 app.Run();

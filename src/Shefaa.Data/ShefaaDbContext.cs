@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Shefaa.Core.Entities;
 
@@ -55,6 +55,35 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
 
     // ---- BE2: medicine needs ----
     public DbSet<MedicineNeed> MedicineNeeds => Set<MedicineNeed>();
+
+    // ---- BE3: consultations ----
+    public DbSet<Consultation> Consultations => Set<Consultation>();
+
+    public DbSet<ConsultationAttachment> ConsultationAttachments => Set<ConsultationAttachment>();
+
+    public DbSet<ConsultationAnswer> ConsultationAnswers => Set<ConsultationAnswer>();
+
+    public DbSet<AvailabilitySlot> AvailabilitySlots => Set<AvailabilitySlot>();
+
+    // ---- BE3: notifications ----
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    // ---- BE3: blood donation ----
+    public DbSet<BloodDonor> BloodDonors => Set<BloodDonor>();
+
+    public DbSet<BloodRequest> BloodRequests => Set<BloodRequest>();
+
+    public DbSet<BloodResponse> BloodResponses => Set<BloodResponse>();
+
+    /// <summary>
+    /// Every DateTime is stored as UTC. SQL Server's datetime2 does not keep the kind, so values read back are marked
+    /// UTC; otherwise they are serialised without "Z" and clients read them as local time.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -128,6 +157,9 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasIndex(x => x.RevieweeId);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ReviewerId).OnDelete(DeleteBehavior.NoAction);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RevieweeId).OnDelete(DeleteBehavior.NoAction);
+            // BE3-03: a patient rates the doctor once per consultation.
+            e.HasIndex(x => x.ConsultationId).IsUnique().HasFilter("[ConsultationId] IS NOT NULL");
+            e.HasOne<Consultation>().WithMany().HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.NoAction);
             e.ToTable(t => t.HasCheckConstraint("CK_Reviews_Rating", "[Rating] BETWEEN 1 AND 5"));
         });
 
@@ -262,6 +294,8 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             e.HasIndex(x => x.DonationRequestId).IsUnique().HasFilter("[DonationRequestId] IS NOT NULL");
             e.HasIndex(x => x.ConsultationId).IsUnique().HasFilter("[ConsultationId] IS NOT NULL");
             e.HasOne(x => x.DonationRequest).WithMany().HasForeignKey(x => x.DonationRequestId).OnDelete(DeleteBehavior.Restrict);
+            // BE3-05: the foreign key BE2 left for the consultation table.
+            e.HasOne(x => x.Consultation).WithMany().HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.Restrict);
             e.ToTable(t => t.HasCheckConstraint("CK_ChatThreads_Owner",
                 "([DonationRequestId] IS NOT NULL AND [ConsultationId] IS NULL) OR ([DonationRequestId] IS NULL AND [ConsultationId] IS NOT NULL)"));
         });
@@ -298,5 +332,128 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
                 t.HasCheckConstraint("CK_MedicineNeeds_Radius", "[RadiusKm] IS NULL OR ([LocationLat] IS NOT NULL AND [RadiusKm] BETWEEN 1 AND 500)");
             });
         });
+
+        // ---- BE3: consultations ----
+        b.Entity<Consultation>(e =>
+        {
+            e.Property(x => x.PatientId).HasMaxLength(450);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Specialty).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Symptoms).HasMaxLength(4000).IsRequired();
+            e.Property(x => x.Summary).HasMaxLength(4000);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.HasIndex(x => new { x.PatientId, x.Status });
+            // The doctor queue reads open questions by specialty, oldest first.
+            e.HasIndex(x => new { x.Specialty, x.Status, x.CreatedAt });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<Dependent>().WithMany().HasForeignKey(x => x.DependentId).OnDelete(DeleteBehavior.NoAction);
+            // Concurrency token, so two doctors cannot take the same question at once (BE3-03).
+            e.Property(x => x.DoctorId).HasMaxLength(450).IsConcurrencyToken();
+            e.HasIndex(x => new { x.DoctorId, x.Status });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
+            // BE3-04: one active session per slot (SlotId is cleared when a session is cancelled).
+            e.HasIndex(x => x.SlotId).IsUnique().HasFilter("[SlotId] IS NOT NULL");
+            e.HasOne<AvailabilitySlot>().WithMany().HasForeignKey(x => x.SlotId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // ---- BE3-04: availability slots and booked sessions ----
+        b.Entity<AvailabilitySlot>(e =>
+        {
+            e.Property(x => x.DoctorId).HasMaxLength(450);
+            e.Property(x => x.IsBooked).IsConcurrencyToken();
+            e.HasIndex(x => new { x.DoctorId, x.StartsAt });
+            e.HasIndex(x => new { x.IsBooked, x.StartsAt });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t => t.HasCheckConstraint("CK_AvailabilitySlots_Times", "[EndsAt] > [StartsAt]"));
+        });
+
+        b.Entity<ConsultationAnswer>(e =>
+        {
+            e.Property(x => x.DoctorId).HasMaxLength(450);
+            e.Property(x => x.Content).HasMaxLength(4000).IsRequired();
+            e.HasOne(x => x.Consultation).WithMany(c => c.Answers)
+                .HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<ConsultationAttachment>(e =>
+        {
+            e.Property(x => x.FileKey).HasMaxLength(500).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
+            e.HasOne(x => x.Consultation).WithMany(c => c.Attachments)
+                .HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---- BE3: notifications ----
+        b.Entity<Notification>(e =>
+        {
+            e.Property(x => x.UserId).HasMaxLength(450);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Body).HasMaxLength(1000).IsRequired();
+            e.Property(x => x.Link).HasMaxLength(300);
+            // The list and the unread badge read by user, newest first.
+            e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---- BE3-06: blood donation ----
+        const string bloodTypes = "('A+','A-','B+','B-','AB+','AB-','O+','O-')";
+
+        b.Entity<BloodDonor>(e =>
+        {
+            e.Property(x => x.UserId).HasMaxLength(450);
+            e.Property(x => x.BloodType).HasMaxLength(3).IsRequired();
+            e.Property(x => x.Governorate).HasMaxLength(100).IsRequired();
+            e.HasIndex(x => x.UserId).IsUnique();
+            // Matching filters available donors by type, then by a location box.
+            e.HasIndex(x => new { x.IsAvailable, x.BloodType, x.LocationLat, x.LocationLng });
+            e.HasOne<ApplicationUser>().WithOne().HasForeignKey<BloodDonor>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_BloodDonors_BloodType", "[BloodType] IN " + bloodTypes);
+                t.HasCheckConstraint("CK_BloodDonors_Lat", "[LocationLat] BETWEEN -90 AND 90");
+                t.HasCheckConstraint("CK_BloodDonors_Lng", "[LocationLng] BETWEEN -180 AND 180");
+            });
+        });
+
+        b.Entity<BloodRequest>(e =>
+        {
+            e.Property(x => x.RequesterId).HasMaxLength(450);
+            e.Property(x => x.BloodType).HasMaxLength(3).IsRequired();
+            e.Property(x => x.HospitalName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Governorate).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.Urgency).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.HasIndex(x => new { x.RequesterId, x.Status });
+            e.HasIndex(x => new { x.Status, x.BloodType });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RequesterId).OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_BloodRequests_BloodType", "[BloodType] IN " + bloodTypes);
+                t.HasCheckConstraint("CK_BloodRequests_Units", "[Units] BETWEEN 1 AND 20");
+                t.HasCheckConstraint("CK_BloodRequests_Radius", "[RadiusKm] BETWEEN 1 AND 200");
+                t.HasCheckConstraint("CK_BloodRequests_Lat", "[LocationLat] BETWEEN -90 AND 90");
+                t.HasCheckConstraint("CK_BloodRequests_Lng", "[LocationLng] BETWEEN -180 AND 180");
+            });
+        });
+
+        b.Entity<BloodResponse>(e =>
+        {
+            e.Property(x => x.DonorUserId).HasMaxLength(450);
+            e.Property(x => x.Message).HasMaxLength(500);
+            // A donor answers a request once.
+            e.HasIndex(x => new { x.BloodRequestId, x.DonorUserId }).IsUnique();
+            e.HasOne(x => x.BloodRequest).WithMany(r => r.Responses)
+                .HasForeignKey(x => x.BloodRequestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DonorUserId).OnDelete(DeleteBehavior.NoAction);
+        });
     }
 }
+
+/// <summary>Writes DateTime values as they are (the services use UTC) and reads them back with Kind = Utc.</summary>
+internal sealed class UtcDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+    v => v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : v,
+    v => DateTime.SpecifyKind(v, DateTimeKind.Utc));

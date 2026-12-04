@@ -61,7 +61,9 @@ The solution file is `Shefaa.slnx` (created by .NET 10). Use it in every `dotnet
 4. **Tests.** `dotnet test` or Test Explorer.
 5. **GitHub (BE1-01).** Create the repo, `develop` and `main` branches, and protect both (pull request required, one reviewer, CI must pass). Commit the `.github` folder.
 6. **Azure (BE1-17).** Create an App Service and an Azure SQL database. Put the publish profile into the repo secret `AZURE_WEBAPP_PUBLISH_PROFILE` and the app name into `AZURE_WEBAPP_NAME`. Set `ConnectionStrings:Default`, `Jwt:*`, `Cors:AllowedOrigins` and `App:BaseUrl` as App Service settings. Do not put secrets in `appsettings.json`.
-7. **Email.** `LoggingEmailSender` only writes to the log. Replace it with SendGrid in BE3-07.
+7. **Email (BE3-07).** Without a key, `LoggingEmailSender` only writes to the log. For real email set `SendGrid:ApiKey` and `SendGrid:FromEmail` (user secrets or App Service settings).
+8. **AI triage (BE3-09, optional).** Set `Triage:ApiKey` (Anthropic) to use Claude. Without it, the triage endpoint runs on keyword rules.
+9. **Background jobs (BE3-08).** Hangfire uses the same SQL Server database (schema `HangFire`, created on first start). The dashboard is at `/hangfire` in Development, local requests only.
 
 ## Endpoints (BE1)
 
@@ -91,6 +93,10 @@ The solution file is `Shefaa.slnx` (created by .NET 10). Use it in every `dotnet
 
 Enums are sent as strings (for example `"Clinic"`, `"Suspended"`).
 
+## Care and notifications (BE3)
+
+Consultations, doctor queue and sessions, notifications (in-app, email, SMS), blood donation, background jobs, AI triage and the shortage heatmap. Endpoints and rules are in `docs/BE3-*.md`; the frontend guide (hubs, flows, dates) is `docs/BE3-Frontend-Guide.md`.
+
 ## Security notes
 
 - **Passwords:** ASP.NET Identity hashing, minimum 8 characters, uppercase letter and digit, lockout after 5 failed attempts for 15 minutes (NFR-004).
@@ -98,6 +104,7 @@ Enums are sent as strings (for example `"Clinic"`, `"Suspended"`).
 - **CSRF:** not applicable. The API uses bearer tokens in the `Authorization` header, not cookies. (BE1-08 lists CSRF; this is the reason we do not add antiforgery tokens.)
 - **XSS:** input is stripped of HTML tags on write (`InputSanitizer`), and React escapes on output.
 - **SQL injection:** EF Core parameterises all queries. No raw SQL is used.
+- **Dates:** every `DateTime` is stored and returned in UTC (JSON ends with `Z`); the frontend converts to local time.
 - **Errors:** unknown exceptions return a generic 500 ProblemDetails. The details go to the log only.
 - **Authorization:** admin endpoints require the `Admin` role. Dependents are checked for ownership, and a non-owned id returns 404, not 403.
 
@@ -105,7 +112,7 @@ Enums are sent as strings (for example `"Clinic"`, `"Suspended"`).
 
 - **Spatial storage.** The team plan says NetTopologySuite geography types (BE1-03). BE1 stores coordinates as `Lat`/`Lng` doubles with range checks, because the ERD prototype does this and BE2 owns location search (BE2-05). Switch in BE2 if the team prefers geography.
 - **Catalog and banned list.** BE1-11 mentions admin APIs for the catalog and banned list. Those entities (Medicine, Category, ActiveIngredient, BannedSubstance) belong to BE2-01 and are not in this repo yet.
-- **Allergies, listing context on reviews, consultation context on reviews** depend on BE2/BE3 entities and are added when those land.
+- **Allergies and listing context on reviews** depend on BE2 entities and are added when those land. Consultation context on reviews (`Review.ConsultationId`) was added in BE3-03.
 - **Verification approval** verifies every profile the user has (doctor and/or partner). Splitting this needs a target type on `VerificationDocument`.
 - **One rating per reviewer and reviewee** (assumption, see `ReviewService`).
 - **Trust score:** no ratings starts at 50, each rating maps 1–5 to 0–100, each upheld report subtracts 10 (`TrustScoreCalculator`). The team plan marks this as Should, but it is implemented.
