@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>وصلة – معاينة الهوية</title>
+<link rel="icon" href="logos/wasla-mark-waw.svg">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="wasla-base.css">
+<style>
+  /* Preview only: show both themes side by side. */
+  .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  .theme { background: var(--bg); color: var(--ink); padding: var(--space-6); }
+  .theme > * + * { margin-block-start: var(--space-5); }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+  .bar { height: 8px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--ink); }
+  .stat { font: var(--text-title); }
+</style>
+</head>
+<body>
+<div class="themes">
+  <!-- The same markup twice: once per theme. -->
+  <section class="theme" data-theme="light">
+    <div class="top">
+      <img class="logo logo--lg" src="logos/wasla-logo-arabic.svg" alt="وصلة">
+      <span class="chip chip--new">جديد</span>
+    </div>
+
+    <div class="notice notice--alert" role="alert">
+      <div><strong>حالة طارئة محتملة</strong>لا تنتظر الرد. اتصل بالإسعاف على <bdi>123</bdi> أو توجّه لأقرب طوارئ فوراً.</div>
+    </div>
+
+    <div class="card stack">
+      <h3>اسأل دكتور</h3>
+      <div class="field"><label for="s1">الأعراض</label><textarea id="s1" class="textarea">عندي حكة وطفح في إيدي من يومين</textarea><span class="hint">التخصص المقترح: جلدية</span></div>
+      <div class="row"><button class="btn btn--primary">ابعت السؤال</button><button class="btn">احفظ كمسودة</button></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card stack">
+        <div class="row"><span class="chip">اتجاوب</span><span class="meta">قلب · منذ ساعتين</span></div>
+        <h3>خفقان بالليل</h3>
+        <p class="meta">رد د. أحمد: قيس النبض والضغط مرتين في اليوم…</p>
+      </div>
+      <div class="card stack">
+        <div class="row"><span class="chip chip--alert">حرج</span><span class="meta">على بعد <bdi>3.2</bdi> كم</span></div>
+        <h3>مطلوب دم <bdi>A+</bdi></h3>
+        <div class="row meta"><img class="symbol" src="symbols/pin.svg" alt="">مستشفى جامعة الإسكندرية</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>النقص حسب المحافظة</h3>
+      <table class="table">
+        <tr><th>المحافظة</th><th>الطلب</th><th>الشدة</th></tr>
+        <tr><td>القاهرة</td><td>12</td><td><div class="bar"><span style="width:100%"></span></div></td></tr>
+        <tr><td>الجيزة</td><td>7</td><td><div class="bar"><span style="width:60%"></span></div></td></tr>
+        <tr><td>الإسكندرية</td><td>2</td><td><div class="bar"><span style="width:20%"></span></div></td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="theme" data-theme="dark">
+    <div class="top">
+      <img class="logo logo--lg" src="logos/wasla-logo-arabic-on-dark.svg" alt="وصلة">
+      <span class="chip chip--new">جديد</span>
+    </div>
+
+    <div class="notice notice--alert" role="alert">
+      <div><strong>حالة طارئة محتملة</strong>لا تنتظر الرد. اتصل بالإسعاف على <bdi>123</bdi> أو توجّه لأقرب طوارئ فوراً.</div>
+    </div>
+
+    <div class="card stack">
+      <h3>اسأل دكتور</h3>
+      <div class="field"><label for="s2">الأعراض</label><textarea id="s2" class="textarea">عندي حكة وطفح في إيدي من يومين</textarea><span class="hint">التخصص المقترح: جلدية</span></div>
+      <div class="row"><button class="btn btn--primary">ابعت السؤال</button><button class="btn">احفظ كمسودة</button></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card stack">
+        <div class="row"><span class="chip">اتجاوب</span><span class="meta">قلب · منذ ساعتين</span></div>
+        <h3>خفقان بالليل</h3>
+        <p class="meta">رد د. أحمد: قيس النبض والضغط مرتين في اليوم…</p>
+      </div>
+      <div class="card stack">
+        <div class="row"><span class="chip chip--alert">حرج</span><span class="meta">على بعد <bdi>3.2</bdi> كم</span></div>
+        <h3>مطلوب دم <bdi>A+</bdi></h3>
+        <div class="row meta"><img class="symbol" src="symbols/pin-on-dark.svg" alt="">مستشفى جامعة الإسكندرية</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>النقص حسب المحافظة</h3>
+      <table class="table">
+        <tr><th>المحافظة</th><th>الطلب</th><th>الشدة</th></tr>
+        <tr><td>القاهرة</td><td>12</td><td><div class="bar"><span style="width:100%"></span></div></td></tr>
+        <tr><td>الجيزة</td><td>7</td><td><div class="bar"><span style="width:60%"></span></div></td></tr>
+        <tr><td>الإسكندرية</td><td>2</td><td><div class="bar"><span style="width:20%"></span></div></td></tr>
+      </table>
+    </div>
+  </section>
+</div>
+</body>
+</html>

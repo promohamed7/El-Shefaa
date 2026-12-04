@@ -1,0 +1,185 @@
+/* Wasla — generated from tokens.json */
+:root, [data-theme="light"] {
+  --olive-1000: #1f221e; /* Deepest dark surface: sunken areas in the dark theme. */
+  --olive-950: #272b26; /* Page background in the dark theme; ground behind the logo on dark. */
+  --olive-900: #333832; /* Brand ink: body text and primary shapes in the light theme; raised surface in the dark theme. */
+  --olive-800: #3f443d; /* Hairlines and dividers in the dark theme. */
+  --olive-600: #5f6457; /* Secondary text and control borders in the light theme (5.3:1 on paper-50). */
+  --stone-400: #b7b6a9; /* Warm grey: second piece of a symbol, quiet fills, decorative lines. Never body text on light grounds (1.8:1). */
+  --sand-200: #dcdad0; /* Sunken or secondary surfaces and hairlines in the light theme. */
+  --paper-50: #f2f0ea; /* Page background in the light theme; text in the dark theme; the 'paper' disc of a route station. */
+  --paper-0: #fbfaf7; /* Raised surface (cards) in the light theme. */
+  --lime-500: #b3d943; /* The signal colour. Fill only, with olive-900 text on it, or text on dark grounds. Use for one thing per view: 'you are here', the next stop, the primary action. */
+  --lime-100: #e6f2b8; /* Light tint for 'new' badges and highlights in the light theme; olive-900 text on it. */
+  --lime-700: #4d6410; /* Link colour on light grounds (5.9:1 on paper-50). */
+  --lime-900: #3b4a18; /* Dark tint for badges and highlights in the dark theme; paper-50 text on it. */
+  --clay-600: #a8452b; /* Urgent deadline and error text on light grounds (5.2:1 on paper-50). */
+  --clay-300: #e8957a; /* Urgent deadline and error text on dark grounds. */
+  --clay-100: #f3ddd4; /* Tint behind urgent deadline badges in the light theme. */
+  --clay-900: #4a2a20; /* Tint behind urgent deadline badges in the dark theme. */
+  --bg: var(--paper-50); /* Page background. */
+  --surface: var(--paper-0); /* Cards and panels raised above bg. Holds ink, ink-muted and link. */
+  --surface-sunken: var(--sand-200); /* Wells, table headers, code. Holds ink and link; do not put ink-muted on it in the light theme (4.3:1). */
+  --ink: var(--olive-900); /* Primary text on bg, surface and surface-sunken; also logo, symbol outlines and route lines. */
+  --ink-muted: var(--olive-600); /* Secondary text and meta lines on bg and surface. */
+  --line-subtle: var(--sand-200); /* Decorative dividers and card edges. Carries no meaning on its own. */
+  --line-control: var(--olive-600); /* Borders of inputs, checkboxes and other controls (3:1 or better on bg and surface). */
+  --signal: var(--lime-500); /* Primary action fill, the 'you are here' pin dot, the current stop on a route. One per view. */
+  --on-signal: var(--olive-900); /* Text and icons on signal. */
+  --signal-tint: var(--lime-100); /* Badge and highlight background (new, this week). */
+  --on-signal-tint: var(--olive-900); /* Text on signal-tint. */
+  --link: var(--lime-700); /* Links on bg, surface and surface-sunken. */
+  --alert: var(--clay-600); /* Deadline-soon and error text on bg and surface; always paired with a word or the deadline symbol. */
+  --alert-tint: var(--clay-100); /* Background for urgent badges. */
+  --on-alert-tint: var(--clay-600); /* Text on alert-tint. */
+  --focus: var(--olive-900); /* Keyboard focus ring, 2px, 2px offset; solid, 3:1 on bg and surface. */
+  --shadow-float: 0 8px 24px rgba(31,34,30,0.16); /* Menus, popovers and dialogs only. */
+}
+[data-theme="dark"] {
+  --bg: var(--olive-950);
+  --surface: var(--olive-900);
+  --surface-sunken: var(--olive-1000);
+  --ink: var(--paper-50);
+  --ink-muted: var(--stone-400);
+  --line-subtle: var(--olive-800);
+  --line-control: var(--stone-400);
+  --signal: var(--lime-500);
+  --on-signal: var(--olive-900);
+  --signal-tint: var(--lime-900);
+  --on-signal-tint: var(--paper-50);
+  --link: var(--lime-500);
+  --alert: var(--clay-300);
+  --alert-tint: var(--clay-900);
+  --on-alert-tint: var(--clay-300);
+  --focus: var(--lime-500);
+  --shadow-float: 0 8px 24px rgba(0,0,0,0.5);
+}
+:root {
+  --space-1: 4px; /* Icon-to-label gap. */
+  --space-2: 8px; /* Inside chips and badges. */
+  --space-3: 12px; /* Between related lines. */
+  --space-4: 16px; /* Card padding, default gap. */
+  --space-5: 24px; /* Between cards. */
+  --space-6: 32px; /* Section padding. */
+  --space-7: 48px; /* Between sections. */
+  --space-8: 64px; /* Page margins on wide layouts. */
+  --radius-sm: 6px; /* Text inputs and small tabs. */
+  --radius-md: 14px; /* Cards and tiles; matches the symbol grid corner. */
+  --radius-lg: 20px; /* Large panels and post frames. */
+  --radius-xl: 28px; /* Hero blocks. */
+  --radius-pill: 999px; /* Buttons, chips, pills and station dots. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* Default. Anything entering, leaving or responding to a press. */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* Things that move or morph while staying on screen, including the route reveal. */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* Sheets and drawers sliding from an edge. */
+  --duration-press: 120ms; /* Press feedback: scale(0.97) on :active. */
+  --duration-hover: 160ms; /* Hover and colour changes (only under hover: hover). */
+  --duration-pop: 200ms; /* Tooltips, menus and popovers. */
+  --duration-panel: 300ms; /* Panels and modals. */
+  --duration-sheet: 450ms; /* Full sheets and drawers with ease-drawer. */
+  --duration-route: 700ms; /* The one authored moment: a route drawing itself. */
+  --duration-stagger: 50ms; /* Delay between siblings entering together (30 to 80ms). */
+  --size-target: 44px; /* Minimum height and width of anything tappable, hit area included. */
+  --size-logo-min: 32px; /* Smallest height of a logo lockup. */
+  --size-mark-min: 24px; /* Smallest height of a W or waw mark on its own. */
+  --font-sans: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --text-display-xl: 700 3.5rem/1.3 var(--font-sans); /* Cover titles and hero lines. */
+  --text-display-lg: 700 2.5rem/1.35 var(--font-sans); /* Section openers and post headlines. */
+  --text-title: 600 1.75rem/1.4 var(--font-sans); /* Opportunity titles on cards and posts. */
+  --text-heading: 600 1.25rem/1.4 var(--font-sans); /* Subheads and card headings. */
+  --text-body-lg: 400 1.125rem/1.7 var(--font-sans); /* Lead paragraphs and post bodies. */
+  --text-body: 400 1rem/1.7 var(--font-sans); /* Default running text. */
+  --text-body-sm: 400 0.875rem/1.6 var(--font-sans); /* Secondary text and captions. */
+  --text-label: 500 0.875rem/1.4 var(--font-sans); /* Badges, chips, button text, metadata. */
+  --text-caption: 500 0.8125rem/1.5 var(--font-sans); /* Footnotes and legal. Minimum size. */
+}
+.display-xl {
+  font-family: var(--font-sans);
+  font-size: 3.5rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.display-lg {
+  font-family: var(--font-sans);
+  font-size: 2.5rem;
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.title {
+  font-family: var(--font-sans);
+  font-size: 1.75rem;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.heading {
+  font-family: var(--font-sans);
+  font-size: 1.25rem;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.body-lg {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  line-height: 1.7;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.7;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-sm {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("fonts/IBMPlexSansArabic-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  src: url("fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
