@@ -61,10 +61,14 @@ public class ShortageService(IUnitOfWork uow, TimeProvider time) : IShortageServ
 
         // Governorates are free text: merge spelling variants that differ only in case or spaces.
         static string Key(string g) => g.Trim().ToUpperInvariant();
-        var names = needs.Select(n => n.Governorate).Concat(blood.Select(b => b.Governorate))
-            .Where(g => !string.IsNullOrWhiteSpace(g))
-            .GroupBy(Key)
-            .ToDictionary(g => g.Key, g => g.First().Trim());
+        // The most used spelling is the one shown.
+        var names = needs.Select(n => (n.Governorate, n.Count)).Concat(blood.Select(b => (b.Governorate, b.Count)))
+            .Where(g => !string.IsNullOrWhiteSpace(g.Governorate))
+            .GroupBy(g => Key(g.Governorate))
+            .ToDictionary(g => g.Key, g => g
+                .GroupBy(x => x.Governorate.Trim())
+                .OrderByDescending(x => x.Sum(y => y.Count)).ThenBy(x => x.Key, StringComparer.Ordinal)
+                .First().Key);
 
         var rows = names.Select(entry =>
         {
