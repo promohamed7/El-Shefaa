@@ -175,7 +175,9 @@ public class HandoverIntegrationTests : IDisposable
         await Assert.ThrowsAsync<ForbiddenException>(() => handovers.PharmacyReceiveAsync("donor", listingId));
         await Assert.ThrowsAsync<ForbiddenException>(() => handovers.ListForPartnerAsync("seeker"));
 
-        pharmacy.IsVerified = false;
+        // The context was cleared by AcceptedAsync, so load the pharmacy again before changing it.
+        var tracked = await _t.Db.PartnerProfiles.SingleAsync(p => p.Id == pharmacy.Id);
+        tracked.IsVerified = false;
         await _t.Db.SaveChangesAsync();
         await Assert.ThrowsAsync<ForbiddenException>(() => handovers.PharmacyReceiveAsync("pharm", listingId));
     }

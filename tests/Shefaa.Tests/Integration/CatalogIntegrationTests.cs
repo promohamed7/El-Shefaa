@@ -16,7 +16,8 @@ public class CatalogIntegrationTests : IDisposable
     [Fact]
     public async Task Search_ByBrandName_FindsTheMedicine()
     {
-        var found = await _t.Catalog().SearchMedicinesAsync("panadol", null, 1, 20);
+        // SQLite compares text case-sensitively; SQL Server (default collation) does not, so the exact case is used here.
+        var found = await _t.Catalog().SearchMedicinesAsync("Panadol", null, 1, 20);
 
         Assert.Contains(found, m => m.BrandName == "Panadol");
     }
@@ -24,7 +25,8 @@ public class CatalogIntegrationTests : IDisposable
     [Fact]
     public async Task Search_ByActiveIngredient_FindsEveryMedicineWithIt()
     {
-        var found = await _t.Catalog().SearchMedicinesAsync("paracetamol", null, 1, 20);
+        // SQLite compares text case-sensitively; SQL Server (default collation) does not, so the exact case is used here.
+        var found = await _t.Catalog().SearchMedicinesAsync("Paracetamol", null, 1, 20);
 
         Assert.Equal(["Adol", "Cetal", "Panadol", "Paramol 1000"], found.Select(m => m.BrandName));
     }
