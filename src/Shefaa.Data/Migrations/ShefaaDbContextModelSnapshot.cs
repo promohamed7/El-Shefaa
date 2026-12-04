@@ -359,6 +359,177 @@ namespace Shefaa.Data.Migrations
                     b.ToTable("BannedSubstances");
                 });
 
+            modelBuilder.Entity("Shefaa.Core.Entities.BloodDonor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BloodType")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Governorate")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly?>("LastDonationDate")
+                        .HasColumnType("date");
+
+                    b.Property<double>("LocationLat")
+                        .HasColumnType("float");
+
+                    b.Property<double>("LocationLng")
+                        .HasColumnType("float");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.HasIndex("IsAvailable", "BloodType", "LocationLat", "LocationLng");
+
+                    b.ToTable("BloodDonors", t =>
+                        {
+                            t.HasCheckConstraint("CK_BloodDonors_BloodType", "[BloodType] IN ('A+','A-','B+','B-','AB+','AB-','O+','O-')");
+
+                            t.HasCheckConstraint("CK_BloodDonors_Lat", "[LocationLat] BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("CK_BloodDonors_Lng", "[LocationLng] BETWEEN -180 AND 180");
+                        });
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.BloodRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlertedDonors")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BloodType")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Governorate")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("HospitalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<double>("LocationLat")
+                        .HasColumnType("float");
+
+                    b.Property<double>("LocationLng")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("RadiusKm")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RequesterId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int>("Units")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Urgency")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequesterId", "Status");
+
+                    b.HasIndex("Status", "BloodType");
+
+                    b.ToTable("BloodRequests", t =>
+                        {
+                            t.HasCheckConstraint("CK_BloodRequests_BloodType", "[BloodType] IN ('A+','A-','B+','B-','AB+','AB-','O+','O-')");
+
+                            t.HasCheckConstraint("CK_BloodRequests_Lat", "[LocationLat] BETWEEN -90 AND 90");
+
+                            t.HasCheckConstraint("CK_BloodRequests_Lng", "[LocationLng] BETWEEN -180 AND 180");
+
+                            t.HasCheckConstraint("CK_BloodRequests_Radius", "[RadiusKm] BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("CK_BloodRequests_Units", "[Units] BETWEEN 1 AND 20");
+                        });
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.BloodResponse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BloodRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DonorUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DonorUserId");
+
+                    b.HasIndex("BloodRequestId", "DonorUserId")
+                        .IsUnique();
+
+                    b.ToTable("BloodResponses");
+                });
+
             modelBuilder.Entity("Shefaa.Core.Entities.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -1342,6 +1513,41 @@ namespace Shefaa.Data.Migrations
                     b.Navigation("ActiveIngredient");
                 });
 
+            modelBuilder.Entity("Shefaa.Core.Entities.BloodDonor", b =>
+                {
+                    b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("Shefaa.Core.Entities.BloodDonor", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.BloodRequest", b =>
+                {
+                    b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.BloodResponse", b =>
+                {
+                    b.HasOne("Shefaa.Core.Entities.BloodRequest", "BloodRequest")
+                        .WithMany("Responses")
+                        .HasForeignKey("BloodRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DonorUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("BloodRequest");
+                });
+
             modelBuilder.Entity("Shefaa.Core.Entities.ChatMessage", b =>
                 {
                     b.HasOne("Shefaa.Core.Entities.ApplicationUser", null)
@@ -1617,6 +1823,11 @@ namespace Shefaa.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Shefaa.Core.Entities.BloodRequest", b =>
+                {
+                    b.Navigation("Responses");
                 });
 
             modelBuilder.Entity("Shefaa.Core.Entities.Category", b =>

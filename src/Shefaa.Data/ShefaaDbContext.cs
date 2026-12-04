@@ -68,6 +68,13 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
     // ---- BE3: notifications ----
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    // ---- BE3: blood donation ----
+    public DbSet<BloodDonor> BloodDonors => Set<BloodDonor>();
+
+    public DbSet<BloodRequest> BloodRequests => Set<BloodRequest>();
+
+    public DbSet<BloodResponse> BloodResponses => Set<BloodResponse>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -379,6 +386,59 @@ public class ShefaaDbContext(DbContextOptions<ShefaaDbContext> options)
             // The list and the unread badge read by user, newest first.
             e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---- BE3-06: blood donation ----
+        const string bloodTypes = "('A+','A-','B+','B-','AB+','AB-','O+','O-')";
+
+        b.Entity<BloodDonor>(e =>
+        {
+            e.Property(x => x.UserId).HasMaxLength(450);
+            e.Property(x => x.BloodType).HasMaxLength(3).IsRequired();
+            e.Property(x => x.Governorate).HasMaxLength(100).IsRequired();
+            e.HasIndex(x => x.UserId).IsUnique();
+            // Matching filters available donors by type, then by a location box.
+            e.HasIndex(x => new { x.IsAvailable, x.BloodType, x.LocationLat, x.LocationLng });
+            e.HasOne<ApplicationUser>().WithOne().HasForeignKey<BloodDonor>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_BloodDonors_BloodType", "[BloodType] IN " + bloodTypes);
+                t.HasCheckConstraint("CK_BloodDonors_Lat", "[LocationLat] BETWEEN -90 AND 90");
+                t.HasCheckConstraint("CK_BloodDonors_Lng", "[LocationLng] BETWEEN -180 AND 180");
+            });
+        });
+
+        b.Entity<BloodRequest>(e =>
+        {
+            e.Property(x => x.RequesterId).HasMaxLength(450);
+            e.Property(x => x.BloodType).HasMaxLength(3).IsRequired();
+            e.Property(x => x.HospitalName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Governorate).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.Urgency).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.HasIndex(x => new { x.RequesterId, x.Status });
+            e.HasIndex(x => new { x.Status, x.BloodType });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RequesterId).OnDelete(DeleteBehavior.NoAction);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_BloodRequests_BloodType", "[BloodType] IN " + bloodTypes);
+                t.HasCheckConstraint("CK_BloodRequests_Units", "[Units] BETWEEN 1 AND 20");
+                t.HasCheckConstraint("CK_BloodRequests_Radius", "[RadiusKm] BETWEEN 1 AND 200");
+                t.HasCheckConstraint("CK_BloodRequests_Lat", "[LocationLat] BETWEEN -90 AND 90");
+                t.HasCheckConstraint("CK_BloodRequests_Lng", "[LocationLng] BETWEEN -180 AND 180");
+            });
+        });
+
+        b.Entity<BloodResponse>(e =>
+        {
+            e.Property(x => x.DonorUserId).HasMaxLength(450);
+            e.Property(x => x.Message).HasMaxLength(500);
+            // A donor answers a request once.
+            e.HasIndex(x => new { x.BloodRequestId, x.DonorUserId }).IsUnique();
+            e.HasOne(x => x.BloodRequest).WithMany(r => r.Responses)
+                .HasForeignKey(x => x.BloodRequestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DonorUserId).OnDelete(DeleteBehavior.NoAction);
         });
     }
 }

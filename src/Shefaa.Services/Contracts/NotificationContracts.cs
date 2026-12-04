@@ -4,8 +4,11 @@ namespace Shefaa.Services.Contracts;
 
 // ---- Notifications (BE3-02) ----
 
-/// <summary>What another module asks the notification service to send.</summary>
-public record NotificationMessage(string UserId, NotificationType Type, string Title, string Body, string? Link = null);
+/// <summary>
+/// What another module asks the notification service to send. <paramref name="Urgent"/> marks time-critical
+/// messages (for example a critical blood request), which also go out by SMS (BE3-07).
+/// </summary>
+public record NotificationMessage(string UserId, NotificationType Type, string Title, string Body, string? Link = null, bool Urgent = false);
 
 /// <summary>A notification as the client receives it, over REST and over the hub ("ReceiveNotification").</summary>
 public record NotificationDto(
