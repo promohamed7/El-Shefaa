@@ -16,6 +16,7 @@ using Shefaa.Data.Seed;
 using Shefaa.Services;
 using Shefaa.Services.Auth;
 using Shefaa.API.Hubs;
+using Shefaa.API.Jobs;
 using Shefaa.API.Ocr;
 using Shefaa.Services.Ocr;
 
@@ -38,6 +39,7 @@ if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
 // ---- Data, services, identity ----
 builder.Services.AddDataLayer(connectionString);
 builder.Services.AddServicesLayer(builder.Configuration);
+builder.Services.AddBackgroundJobs(connectionString); // BE3-08: Hangfire
 
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
@@ -163,5 +165,6 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHub<ChatHub>("/hubs/chat");
 app.MapHub<NotificationHub>("/hubs/notifications");
+app.UseBackgroundJobs(); // BE3-08: recurring jobs and the development dashboard
 
 app.Run();

@@ -24,6 +24,7 @@ using Shefaa.Services.Ocr;
 using Shefaa.Services.Consultations;
 using Shefaa.Services.Notifications;
 using Shefaa.Services.Blood;
+using Shefaa.Services.Jobs;
 
 namespace Shefaa.Services;
 
@@ -87,6 +88,8 @@ public static class DependencyInjection
         services.AddScoped<IDonationNotifications, DonationNotifications>();
         services.AddSingleton(new BloodOptions());
         services.AddScoped<IBloodService, BloodService>();
+        services.AddSingleton(new JobOptions());
+        services.AddScoped<IMaintenanceJobs, MaintenanceJobs>();
 
         // SMS: Twilio when Twilio:AccountSid is set, otherwise log the message (development only).
         var twilio = configuration.GetSection("Twilio").Get<TwilioOptions>() ?? new TwilioOptions();
