@@ -1,6 +1,6 @@
 # BE3-11: Tests for care and notifications
 
-Run: `dotnet test` (no SQL Server needed: integration tests use SQLite in memory with the real `ShefaaDbContext` model).
+Run: `dotnet test` (no database server needed: integration tests use SQLite in memory with the real `ShefaaDbContext` model).
 
 ## Unit tests (business logic, no database)
 | File | Covers |
@@ -20,4 +20,4 @@ Run: `dotnet test` (no SQL Server needed: integration tests use SQLite in memory
 ## Test helpers
 `TestDb` gained BE3 factories (`Consultations()`, `Doctors()`, `Sessions()`, `Blood()`, `Jobs()`, `Shortages()`, `Notifications()`), `AddDoctorAsync`, and `Sent`: every notification the services send is captured there instead of being delivered. `UserManager.FindByIdAsync` and `UpdateAsync` now read and write the test database.
 
-SQLite stores `decimal` as text, so `TestDbContext` drops the `CK_AspNetUsers_TrustScore` check (SQL Server enforces it).
+SQLite stores `decimal` as text, so `TestDbContext` drops the `CK_AspNetUsers_TrustScore` check (PostgreSQL enforces it).

@@ -5,6 +5,8 @@ on:
     branches: [develop, main]
   pull_request:
     branches: [develop, main]
+  # The project runs locally for now (docker compose). Deploying to Azure is run by hand once hosting exists.
+  workflow_dispatch:
 
 jobs:
   build-and-test:
@@ -26,7 +28,7 @@ jobs:
         run: dotnet test Shefaa.slnx --no-build -c Release --verbosity normal
 
   deploy-api:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: build-and-test
     runs-on: ubuntu-latest
     steps:

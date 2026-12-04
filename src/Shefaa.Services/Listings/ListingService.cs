@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Shefaa.Core.Entities;
 using Shefaa.Core.Enums;
@@ -337,13 +337,13 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafet
             query = query.Where(l => l.EquipmentTypeId == request.EquipmentTypeId);
         }
 
-        var term = request.Query?.Trim();
+        var term = request.Query?.Trim().ToLowerInvariant();
         if (!string.IsNullOrEmpty(term))
         {
             query = query.Where(l =>
-                (l.Medicine != null && (l.Medicine.BrandName.Contains(term) ||
-                                        l.Medicine.Ingredients.Any(i => i.ActiveIngredient!.Name.Contains(term)))) ||
-                (l.EquipmentType != null && l.EquipmentType.Name.Contains(term)));
+                (l.Medicine != null && (l.Medicine.BrandName.ToLower().Contains(term) ||
+                                        l.Medicine.Ingredients.Any(i => i.ActiveIngredient!.Name.ToLower().Contains(term)))) ||
+                (l.EquipmentType != null && l.EquipmentType.Name.ToLower().Contains(term)));
         }
 
         if (!hasPoint)

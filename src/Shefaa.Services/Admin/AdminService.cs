@@ -32,9 +32,9 @@ public class AdminService(
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
-            query = query.Where(u => (u.Email != null && u.Email.Contains(term))
-                                  || (u.FullName != null && u.FullName.Contains(term)));
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(u => (u.Email != null && u.Email.ToLower().Contains(term))
+                                  || (u.FullName != null && u.FullName.ToLower().Contains(term)));
         }
 
         return await query

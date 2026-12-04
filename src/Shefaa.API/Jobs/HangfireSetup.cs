@@ -1,5 +1,6 @@
 using Hangfire;
 using Hangfire.Dashboard;
+using Hangfire.PostgreSql;
 using Shefaa.Services.Jobs;
 
 namespace Shefaa.API.Jobs;
@@ -7,14 +8,14 @@ namespace Shefaa.API.Jobs;
 /// <summary>Hangfire storage, server and schedules for the background jobs (BE3-08).</summary>
 public static class HangfireSetup
 {
-    /// <summary>Hangfire keeps its job tables in the same SQL Server database, in the "HangFire" schema.</summary>
+    /// <summary>Hangfire keeps its job tables in the same PostgreSQL database, in the "hangfire" schema.</summary>
     public static IServiceCollection AddBackgroundJobs(this IServiceCollection services, string connectionString)
     {
         services.AddHangfire(config => config
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UseSqlServerStorage(connectionString));
+            .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(connectionString)));
 
         services.AddHangfireServer();
         return services;

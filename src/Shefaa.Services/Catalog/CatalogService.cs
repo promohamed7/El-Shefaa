@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Shefaa.Core.Entities;
 using Shefaa.Core.Interfaces;
@@ -76,12 +76,12 @@ public class CatalogService(IUnitOfWork uow) : ICatalogService
         }
 
         // Matches the brand name or the name of any active ingredient (FR-017).
-        var term = query?.Trim();
+        var term = query?.Trim().ToLowerInvariant();
         if (!string.IsNullOrEmpty(term))
         {
             medicines = medicines.Where(m =>
-                m.BrandName.Contains(term) ||
-                m.Ingredients.Any(i => i.ActiveIngredient!.Name.Contains(term)));
+                m.BrandName.ToLower().Contains(term) ||
+                m.Ingredients.Any(i => i.ActiveIngredient!.Name.ToLower().Contains(term)));
         }
 
         return await medicines
