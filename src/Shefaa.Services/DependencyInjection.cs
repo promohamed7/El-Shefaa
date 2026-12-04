@@ -1,3 +1,4 @@
+using Anthropic;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -25,6 +26,7 @@ using Shefaa.Services.Consultations;
 using Shefaa.Services.Notifications;
 using Shefaa.Services.Blood;
 using Shefaa.Services.Jobs;
+using Shefaa.Services.Triage;
 
 namespace Shefaa.Services;
 
@@ -90,6 +92,20 @@ public static class DependencyInjection
         services.AddScoped<IBloodService, BloodService>();
         services.AddSingleton(new JobOptions());
         services.AddScoped<IMaintenanceJobs, MaintenanceJobs>();
+        // Triage (BE3-09): Claude when Triage:ApiKey is set, otherwise the keyword rules only.
+        var triage = configuration.GetSection("Triage").Get<TriageOptions>() ?? new TriageOptions();
+        services.AddSingleton(triage);
+        if (string.IsNullOrWhiteSpace(triage.ApiKey))
+        {
+            services.AddSingleton<ITriageModel, NoTriageModel>();
+        }
+        else
+        {
+            services.AddSingleton(new AnthropicClient { ApiKey = triage.ApiKey });
+            services.AddSingleton<ITriageModel, ClaudeTriageModel>();
+        }
+
+        services.AddScoped<ITriageService, TriageService>();
 
         // SMS: Twilio when Twilio:AccountSid is set, otherwise log the message (development only).
         var twilio = configuration.GetSection("Twilio").Get<TwilioOptions>() ?? new TwilioOptions();
