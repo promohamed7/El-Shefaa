@@ -3,6 +3,7 @@ using Shefaa.Core.Entities;
 using Shefaa.Core.Enums;
 using Shefaa.Core.Interfaces;
 using Shefaa.Services.Catalog;
+using Shefaa.Services.Common;
 
 namespace Shefaa.Services.Listings.Safety;
 
@@ -18,7 +19,7 @@ public class ExpiryRule(SafetyOptions options, TimeProvider time) : IListingSafe
             return Task.FromResult<string?>("A medicine listing needs an expiry date.");
         }
 
-        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var today = time.Today();
         var earliest = today.AddDays(options.MinExpiryDays);
 
         return Task.FromResult<string?>(context.ExpiryDate <= earliest

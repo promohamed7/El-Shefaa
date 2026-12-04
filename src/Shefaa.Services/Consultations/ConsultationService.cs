@@ -6,6 +6,7 @@ using Shefaa.Core.Enums;
 using Shefaa.Core.Interfaces;
 using Shefaa.Services.Common;
 using Shefaa.Services.Contracts;
+using Shefaa.Services.Storage;
 using Shefaa.Services.Moderation;
 
 namespace Shefaa.Services.Consultations;
@@ -17,24 +18,18 @@ public static class AttachmentRules
 
     public const int MaxPerConsultation = 5;
 
-    private static readonly Dictionary<string, string> Extensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["image/jpeg"] = ".jpg",
-        ["image/png"] = ".png",
-        ["image/webp"] = ".webp",
-        ["application/pdf"] = ".pdf",
-    };
+    private static readonly UploadRule Rule = new(
+        new Dictionary<string, string>
+        {
+            ["image/jpeg"] = ".jpg", ["image/png"] = ".png", ["image/webp"] = ".webp", ["application/pdf"] = ".pdf",
+        },
+        MaxBytes,
+        "Only JPEG, PNG, WebP images or PDF files are accepted.");
 
-    public static string ExtensionFor(string contentType) => Extensions[contentType];
+    public static string ExtensionFor(string contentType) => Rule.ExtensionFor(contentType);
 
     /// <summary>Returns an error message, or null when the file is acceptable.</summary>
-    public static string? Validate(string contentType, long length)
-    {
-        if (!Extensions.ContainsKey(contentType)) return "Only JPEG, PNG, WebP images or PDF files are accepted.";
-        if (length <= 0) return "The file is empty.";
-        if (length > MaxBytes) return "The file must be 10 MB or smaller.";
-        return null;
-    }
+    public static string? Validate(string contentType, long length) => Rule.Validate(contentType, length);
 }
 
 /// <summary>Patients ask free medical questions and manage them (BE3-01).</summary>

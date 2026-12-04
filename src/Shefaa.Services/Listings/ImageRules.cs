@@ -1,27 +1,21 @@
-﻿namespace Shefaa.Services.Listings;
+using Shefaa.Services.Storage;
 
-/// <summary>Rules for listing photos: allowed types and size (FR-009).</summary>
+namespace Shefaa.Services.Listings;
+
+/// <summary>Image upload rules for listing photos, prescriptions and OCR (JPEG, PNG or WebP, up to 5 MB).</summary>
 public static class ImageRules
 {
     public const long MaxBytes = 5 * 1024 * 1024;
 
     public const int MaxImagesPerListing = 5;
 
-    private static readonly Dictionary<string, string> Extensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["image/jpeg"] = ".jpg",
-        ["image/png"] = ".png",
-        ["image/webp"] = ".webp",
-    };
+    private static readonly UploadRule Rule = new(
+        new Dictionary<string, string> { ["image/jpeg"] = ".jpg", ["image/png"] = ".png", ["image/webp"] = ".webp" },
+        MaxBytes,
+        "Only JPEG, PNG or WebP images are accepted.");
 
-    public static string ExtensionFor(string contentType) => Extensions[contentType];
+    public static string ExtensionFor(string contentType) => Rule.ExtensionFor(contentType);
 
     /// <summary>Returns an error message, or null when the file is acceptable.</summary>
-    public static string? Validate(string contentType, long length)
-    {
-        if (!Extensions.ContainsKey(contentType)) return "Only JPEG, PNG or WebP images are accepted.";
-        if (length <= 0) return "The file is empty.";
-        if (length > MaxBytes) return "The image must be 5 MB or smaller.";
-        return null;
-    }
+    public static string? Validate(string contentType, long length) => Rule.Validate(contentType, length);
 }

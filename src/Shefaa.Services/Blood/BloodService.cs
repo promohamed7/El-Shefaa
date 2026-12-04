@@ -67,7 +67,7 @@ public class BloodService(
     {
         RequireBloodType(request.BloodType);
 
-        if (request.LastDonationDate > Today())
+        if (request.LastDonationDate > time.Today())
         {
             throw new BusinessRuleException("The last donation date cannot be in the future.");
         }
@@ -313,7 +313,7 @@ public class BloodService(
     private async Task<List<(BloodDonor Donor, double DistanceKm)>> FindMatchingDonorsAsync(BloodRequest request, CancellationToken ct)
     {
         var donorTypes = BloodGroups.DonorsFor(request.BloodType).ToList();
-        var lastAllowed = Today().AddDays(-options.DaysBetweenDonations);
+        var lastAllowed = time.Today().AddDays(-options.DaysBetweenDonations);
         var (minLat, maxLat, minLng, maxLng) = GeoMath.BoundingBox(request.LocationLat, request.LocationLng, request.RadiusKm);
 
         var candidates = await uow.Repository<BloodDonor>().Query()
@@ -343,8 +343,6 @@ public class BloodService(
             throw new BusinessRuleException("Blood type must be one of A+, A-, B+, B-, AB+, AB-, O+, O-.");
         }
     }
-
-    private DateOnly Today() => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
     private BloodDonorDto ToDto(BloodDonor d) => new(
         d.BloodType,

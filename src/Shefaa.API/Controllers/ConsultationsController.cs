@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shefaa.Core.Constants;
 using Shefaa.Core.Enums;
-using Shefaa.Services.Common;
 using Shefaa.Services.Consultations;
 using Shefaa.Services.Contracts;
 
@@ -71,9 +70,6 @@ public class ConsultationsController(IConsultationService consultations) : ApiCo
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<AttachmentDto>> AddAttachment(int id, IFormFile file, CancellationToken ct)
     {
-        var error = AttachmentRules.Validate(file.ContentType, file.Length);
-        if (error is not null) throw new BusinessRuleException(error);
-
         await using var stream = file.OpenReadStream();
         var attachment = await consultations.AddAttachmentAsync(
             CurrentUserId, id, new AttachmentUpload(stream, file.ContentType, file.Length), ct);

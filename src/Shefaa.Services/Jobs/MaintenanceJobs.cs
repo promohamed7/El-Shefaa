@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Shefaa.Core.Entities;
 using Shefaa.Core.Enums;
 using Shefaa.Core.Interfaces;
+using Shefaa.Services.Common;
 using Shefaa.Services.Contracts;
 using Shefaa.Services.Listings.State;
 using Shefaa.Services.Needs;
@@ -59,7 +60,7 @@ public class MaintenanceJobs(
     /// <inheritdoc />
     public async Task<int> SendExpiryRemindersAsync(CancellationToken ct = default)
     {
-        var today = Today();
+        var today = time.Today();
         var dates = options.ExpiryReminderDays.Select(d => today.AddDays(d)).ToList();
 
         var listings = await uow.Repository<DonationListing>().Query()
@@ -81,7 +82,7 @@ public class MaintenanceJobs(
     /// <inheritdoc />
     public async Task<int> ArchiveExpiredAsync(CancellationToken ct = default)
     {
-        var today = Today();
+        var today = time.Today();
         var now = time.GetUtcNow().UtcDateTime;
 
         var expired = await uow.Repository<DonationListing>().Query()
@@ -214,6 +215,4 @@ public class MaintenanceJobs(
 
         return matches.Count;
     }
-
-    private DateOnly Today() => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 }
