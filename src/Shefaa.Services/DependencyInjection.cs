@@ -9,6 +9,17 @@ using Shefaa.Services.Impact;
 using Shefaa.Services.Moderation;
 using Shefaa.Services.Profiles;
 using Shefaa.Services.Verification;
+using Shefaa.Services.Catalog;
+using Shefaa.Services.Listings;
+using Shefaa.Core.Interfaces;
+using Shefaa.Services.Storage;
+using Shefaa.Services.Listings.Safety;
+using Shefaa.Services.Listings.Handover;
+using Shefaa.Services.Requests;
+using Shefaa.Services.Chat;
+using Shefaa.Services.Handovers;
+using Shefaa.Services.Needs;
+using Shefaa.Services.Ocr;
 
 namespace Shefaa.Services;
 
@@ -32,6 +43,27 @@ public static class DependencyInjection
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IOtpService, OtpService>();
         services.AddScoped<IImpactService, ImpactService>();
+        services.AddScoped<ICatalogService, CatalogService>();
+        services.AddScoped<IListingService, ListingService>();
+        services.AddSingleton<IFileStorage, LocalFileStorage>();
+        services.AddSingleton(new SafetyOptions());
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IListingSafetyRule, ExpiryRule>();
+        services.AddScoped<IListingSafetyRule, BannedSubstanceRule>();
+        services.AddScoped<IListingSafetyRule, ColdChainRule>();
+        services.AddScoped<IListingSafetyRule, PartnerRule>();
+        services.AddScoped<IListingSafetyService, ListingSafetyService>();
+        services.AddSingleton<IHandoverStrategy, InPersonHandover>();
+        services.AddSingleton<IHandoverStrategy, PickupHandover>();
+        services.AddSingleton<IHandoverStrategy, PartnerPharmacyHandover>();
+        services.AddSingleton<HandoverStrategyFactory>();
+        services.AddSingleton(new RequestOptions());
+        services.AddScoped<IRequestService, RequestService>();
+        services.AddScoped<IChatService, ChatService>();
+        services.AddScoped<IHandoverService, HandoverService>();
+        services.AddSingleton(new NeedOptions());
+        services.AddScoped<INeedService, NeedService>();
+        services.AddScoped<IPackScanService, PackScanService>();
 
         // SMS: Twilio when Twilio:AccountSid is set, otherwise log the message (development only).
         var twilio = configuration.GetSection("Twilio").Get<TwilioOptions>() ?? new TwilioOptions();
