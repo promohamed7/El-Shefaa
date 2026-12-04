@@ -1,5 +1,7 @@
 # Shefaa – Backend
 
+> **Run everything on your machine:** `docker compose up -d --build`, then open http://localhost:8080. Full guide (Arabic): [docs/RUN-LOCAL.md](docs/RUN-LOCAL.md).
+
 ASP.NET Core Web API on .NET 10 with EF Core and SQL Server. It covers BE1 (platform: accounts, profiles, verification, admin, trust, OTP, impact), BE2 (medicine and equipment donations) and BE3 (care and notifications), plus tests, CI and this README.
 
 ## Requirements

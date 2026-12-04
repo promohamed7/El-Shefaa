@@ -11,3 +11,6 @@ out/
 ## Local secrets (use dotnet user-secrets instead)
 appsettings.Development.json
 appsettings.*.local.json
+
+## Local settings for docker compose
+.env

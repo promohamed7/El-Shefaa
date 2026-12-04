@@ -1,0 +1,54 @@
+# Wasla on your own machine, with no hosting: docker compose up -d --build, then open http://localhost:8080
+# Settings come from .env next to this file (copy .env.example); the defaults below are for local use only.
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD:-Wasla#Local12345}
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    depends_on:
+      sql:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Server=sql,1433;Database=ShefaaDb;User Id=sa;Password=${SQL_PASSWORD:-Wasla#Local12345};TrustServerCertificate=True
+      Jwt__Key: ${JWT_KEY:-local-only-signing-key-change-me-0123456789abcdef}
+      App__BaseUrl: http://localhost:${WEB_PORT:-8080}
+      Cors__AllowedOrigins__0: http://localhost:${WEB_PORT:-8080}
+      Seed__AdminEmail: ${ADMIN_EMAIL:-admin@wasla.local}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:-Admin#12345}
+      Triage__ApiKey: ${TRIAGE_API_KEY:-}
+      SendGrid__ApiKey: ${SENDGRID_API_KEY:-}
+    volumes:
+      - uploads:/home/app/.local/share/Shefaa
+    ports:
+      - "${API_PORT:-5080}:8080"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    restart: unless-stopped
+
+volumes:
+  sql-data:
+  uploads:
