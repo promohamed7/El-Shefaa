@@ -2,20 +2,20 @@
 
 > **Run everything on your machine:** `docker compose up -d --build`, then open http://localhost:8080. Full guide (Arabic): [docs/RUN-LOCAL.md](docs/RUN-LOCAL.md).
 
-ASP.NET Core Web API on .NET 10 with EF Core and SQL Server. It covers BE1 (platform: accounts, profiles, verification, admin, trust, OTP, impact), BE2 (medicine and equipment donations) and BE3 (care and notifications), plus tests, CI and this README.
+ASP.NET Core Web API on .NET 10 with EF Core and PostgreSQL. It covers BE1 (platform: accounts, profiles, verification, admin, trust, OTP, impact), BE2 (medicine and equipment donations) and BE3 (care and notifications), plus tests, CI and this README.
 
 ## Requirements
 
 - .NET 10 SDK (`dotnet --version` should start with `10.`)
 - Visual Studio 2022 (17.14+) or Visual Studio 2026, with the ASP.NET and web development workload
-- SQL Server LocalDB (installed with Visual Studio) or Azure SQL
+- PostgreSQL 15+ (`docker compose up -d db` starts one), or the whole stack with `docker compose up -d --build`
 
 ## Solution layout
 
 | Project | Role |
 |---|---|
 | `Shefaa.Core` | Entities, enums, role names, repository and unit-of-work interfaces. No EF or web references. |
-| `Shefaa.Data` | `ShefaaDbContext` (SQL Server), generic repository, unit of work, identity seeding. |
+| `Shefaa.Data` | `ShefaaDbContext` (PostgreSQL), generic repository, unit of work, identity seeding. |
 | `Shefaa.Services` | Business logic: accounts, profiles, verification, admin, audit, ratings, reports, trust score (BE1); catalog, listings, requests, chat, needs (BE2); consultations, notifications, blood, jobs, triage, heatmap (BE3). |
 | `Shefaa.API` | Controllers, validation (FluentValidation), global error handling (ProblemDetails), Swagger, JWT. |
 | `Shefaa.Tests` | xUnit unit tests (`Unit/`) and service + repository tests on SQLite in memory (`Integration/`). |
@@ -66,7 +66,7 @@ The solution file is `Shefaa.slnx` (created by .NET 10). Use it in every `dotnet
 7. **Email (BE3-07).** Without a key, `LoggingEmailSender` only writes to the log. For real email set `SendGrid:ApiKey` and `SendGrid:FromEmail` (user secrets or App Service settings).
 8. **AI triage (BE3-09, optional).** Set `Triage:ApiKey` (Anthropic) to use Claude. Without it, the triage endpoint runs on keyword rules.
 9. **SMS (BE1-14).** Without settings, SMS (OTP codes, urgent alerts) is written to the log. For real SMS set `Twilio:AccountSid`, `Twilio:AuthToken` and `Twilio:FromNumber`.
-10. **Background jobs (BE3-08).** Hangfire uses the same SQL Server database (schema `HangFire`, created on first start). The dashboard is at `/hangfire` in Development, local requests only.
+10. **Background jobs (BE3-08).** Hangfire uses the same PostgreSQL database (schema `hangfire`, created on first start). The dashboard is at `/hangfire` in Development, local requests only.
 
 ## Endpoints (BE1)
 

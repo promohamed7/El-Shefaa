@@ -1,6 +1,6 @@
 # BE3-08: Background jobs (Hangfire)
 
-The jobs live in `Shefaa.Services/Jobs/MaintenanceJobs.cs` as plain services with **no Hangfire dependency** (testable with a fake clock). The API schedules them with Hangfire (`Shefaa.API/Jobs/HangfireSetup.cs`). Hangfire stores its queue in the same SQL Server database, in the `HangFire` schema, and creates its tables on first start.
+The jobs live in `Shefaa.Services/Jobs/MaintenanceJobs.cs` as plain services with **no Hangfire dependency** (testable with a fake clock). The API schedules them with Hangfire (`Shefaa.API/Jobs/HangfireSetup.cs`). Hangfire stores its queue in the same PostgreSQL database, in the `hangfire` schema, and creates its tables on first start.
 
 | Job | When (Cairo time) | What it does |
 |---|---|---|

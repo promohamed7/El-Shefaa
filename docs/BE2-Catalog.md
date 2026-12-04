@@ -28,7 +28,7 @@ Medicine catalog, categories, equipment types and banned substances (ERD v1.2: E
 
 ## Run locally
 1. Set the secret: `dotnet user-secrets set "Jwt:Key" "<32+ chars>" --project src/Shefaa.API`
-2. Run `Shefaa.API`. Migrations apply on startup to LocalDB (`ShefaaDb`).
+2. Run `Shefaa.API`. Migrations apply on startup to the PostgreSQL database in `ConnectionStrings:Default`.
 
 ## Seed data
 `CatalogSeeder` runs on every start and only adds rows that are missing.

@@ -7,6 +7,7 @@ using Microsoft.OpenApi;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
@@ -121,6 +122,19 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
+// ---- Reverse proxies ----
+// Behind nginx (and Traefik on the server) the connection comes from the proxy, so the client IP that rate limiting
+// uses is read from X-Forwarded-For. Proxy:Hops says how many proxies to trust; 0 (the default) trusts none.
+var proxyHops = builder.Configuration.GetValue("Proxy:Hops", 0);
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = proxyHops;
+    // The proxies run in Docker networks whose addresses are not known ahead; the hop count is what limits trust.
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 // ---- HTTP ----
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -170,6 +184,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 // ---- Pipeline ----
+if (proxyHops > 0) app.UseForwardedHeaders();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseSerilogRequestLogging();
 

@@ -18,7 +18,7 @@ The real services and the real EF model, with the services' own `CatalogSeeder` 
 - Listings: safety rules on create, edit and resume, owner-only access, public view hides the address, search filters, sort, paging.
 
 ## Known differences from production
-- SQLite compares text case-sensitively; SQL Server (default collation) does not. Search tests use the exact case of the seeded names.
+- Search lowercases both sides, so it ignores case on PostgreSQL and on SQLite alike.
 - SQLite's `LIKE` has no `[0-9]` classes, so `TestDbContext` drops the `CK_DonationListings_HandoverCode` check. It stays in the real migration.
 
 ## Not covered yet

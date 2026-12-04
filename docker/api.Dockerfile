@@ -12,9 +12,10 @@ RUN dotnet publish src/Shefaa.API/Shefaa.API.csproj -c Release -o /out --no-rest
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
-# Uploads (and the optional OCR language file) live here; compose mounts a volume on it so files survive restarts.
-RUN mkdir -p /home/app/.local/share/Shefaa/uploads /home/app/.local/share/Shefaa/tessdata \
-    && chown -R app:app /home/app/.local
+# Uploads (and the optional OCR language file) and the keys that sign email links live here; compose mounts volumes
+# on both so they survive restarts.
+RUN mkdir -p /home/app/.local/share/Shefaa/uploads /home/app/.local/share/Shefaa/tessdata /home/app/.aspnet \
+    && chown -R app:app /home/app/.local /home/app/.aspnet
 COPY --from=build /out .
 USER app
 ENV ASPNETCORE_URLS=http://+:8080

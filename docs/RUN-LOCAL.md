@@ -10,7 +10,7 @@
    ```bash
    docker compose up -d --build
    ```
-   أول مرة بتاخد كام دقيقة (بيحمّل SQL Server و.NET وNode ويبني المشروع). بعد كده بتبقى ثواني.
+   أول مرة بتاخد كام دقيقة (بيحمّل PostgreSQL و.NET وNode ويبني المشروع). بعد كده بتبقى ثواني.
 2. افتح **http://localhost:8080**
 3. ادخل كأدمن: `admin@wasla.local` / `Admin#12345`
 
@@ -41,12 +41,16 @@ docker compose logs api | grep "Email to"
 أو `TRIAGE_API_KEY` لو عايز الفرز يشتغل بـ Claude (من غيره بيشتغل بقواعد الكلمات).
 بعد أي تغيير: `docker compose up -d`.
 
-> **ماك بشريحة M1/M2/M3:** SQL Server معمول لمعالجات Intel. فعّل في Docker Desktop
-> "Use Rosetta for x86/amd64 emulation" من Settings → General.
 
 ## من غير Docker (للتطوير على ويندوز)
 
-**المطلوب:** .NET 10 SDK، وNode.js 22، وSQL Server LocalDB (بييجي مع Visual Studio).
+**المطلوب:** .NET 10 SDK، وNode.js 22، وDocker لقاعدة البيانات بس (أو PostgreSQL متسطّب على الجهاز).
+
+0. شغّل قاعدة البيانات لوحدها:
+   ```powershell
+   docker compose up -d db
+   ```
+   بتشتغل على `localhost:5432` بنفس اليوزر والباسورد اللي في `src/Shefaa.API/appsettings.json`.
 
 1. مرة واحدة، الأسرار:
    ```powershell

@@ -40,8 +40,8 @@ public class CatalogAdminService(IUnitOfWork uow, ICatalogService catalog, IAudi
     {
         var bans = uow.Repository<BannedSubstance>().Query();
         var ingredients = uow.Repository<ActiveIngredient>().Query();
-        var term = query?.Trim();
-        if (!string.IsNullOrEmpty(term)) ingredients = ingredients.Where(i => i.Name.Contains(term));
+        var term = query?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(term)) ingredients = ingredients.Where(i => i.Name.ToLower().Contains(term));
         if (banned is not null) ingredients = ingredients.Where(i => bans.Any(b => b.ActiveIngredientId == i.Id) == banned);
 
         return await ingredients
@@ -59,7 +59,7 @@ public class CatalogAdminService(IUnitOfWork uow, ICatalogService catalog, IAudi
     public async Task<IngredientDto> AddIngredientAsync(string adminId, string name, CancellationToken ct = default)
     {
         name = name.Trim();
-        if (await uow.Repository<ActiveIngredient>().Query().AnyAsync(i => i.Name == name, ct))
+        if (await uow.Repository<ActiveIngredient>().Query().AnyAsync(i => i.Name.ToLower() == name.ToLower(), ct))
         {
             throw new ConflictException("An ingredient with this name already exists.");
         }
@@ -166,7 +166,7 @@ public class CatalogAdminService(IUnitOfWork uow, ICatalogService catalog, IAudi
     private async Task ApplyAsync(Medicine medicine, SaveMedicineRequest request, int? medicineId, CancellationToken ct)
     {
         var brand = request.BrandName.Trim();
-        if (await uow.Repository<Medicine>().Query().AnyAsync(m => m.BrandName == brand && m.Id != medicineId, ct))
+        if (await uow.Repository<Medicine>().Query().AnyAsync(m => m.BrandName.ToLower() == brand.ToLower() && m.Id != medicineId, ct))
         {
             throw new ConflictException("A medicine with this brand name already exists.");
         }
@@ -197,7 +197,7 @@ public class CatalogAdminService(IUnitOfWork uow, ICatalogService catalog, IAudi
 
     private async Task EnsureCategoryNameFreeAsync(string name, int? categoryId, CancellationToken ct)
     {
-        if (await uow.Repository<Category>().Query().AnyAsync(c => c.Name == name && c.Id != categoryId, ct))
+        if (await uow.Repository<Category>().Query().AnyAsync(c => c.Name.ToLower() == name.ToLower() && c.Id != categoryId, ct))
         {
             throw new ConflictException("A category with this name already exists.");
         }
