@@ -1,4 +1,5 @@
 // Pieces shared by the patient's and the doctor's consultation pages.
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileText } from "@phosphor-icons/react";
 import { consultationsApi } from "@/api/care";
@@ -26,18 +27,36 @@ export function CareNav() {
   );
 }
 
-const TONE: Record<ConsultationStatus, Tone> = {
-  Open: "default",
-  Answered: "default",
-  Closed: "quiet",
-  Booked: "default",
-  Completed: "quiet",
-  Cancelled: "alert",
+/** Lime marks the states that wait on the viewer: an answer or a session for the patient; an open question or a
+ *  session for the doctor. */
+const TONE: Record<"patient" | "doctor", Record<ConsultationStatus, Tone>> = {
+  patient: {
+    Open: "default",
+    Answered: "signal",
+    Closed: "quiet",
+    Booked: "signal",
+    Completed: "quiet",
+    Cancelled: "alert",
+  },
+  doctor: {
+    Open: "signal",
+    Answered: "default",
+    Closed: "quiet",
+    Booked: "signal",
+    Completed: "quiet",
+    Cancelled: "alert",
+  },
 };
 
-export function ConsultationStatusChip({ status }: { status: ConsultationStatus }) {
+export function ConsultationStatusChip({
+  status,
+  viewer = "patient",
+}: {
+  status: ConsultationStatus;
+  viewer?: "patient" | "doctor";
+}) {
   const { t } = useI18n();
-  return <Chip tone={TONE[status]}>{t.enums.consultationStatus[status]}</Chip>;
+  return <Chip tone={TONE[viewer][status]}>{t.enums.consultationStatus[status]}</Chip>;
 }
 
 /** A question goes asked, answered, closed; a session goes booked, held, completed (or cancelled). */
@@ -74,14 +93,43 @@ export function ConsultationRoute({
   );
 }
 
-export function Answers({ answers }: { answers: AnswerDto[] }) {
+/** The case as a conversation: what the patient wrote, then each answer, then the session summary. The patient's
+ *  words sit on the page's own ground; the doctor's on the opposite one, so it is clear at a glance who said what. */
+export function CaseThread({
+  author,
+  createdAt,
+  symptoms,
+  answers,
+  summary,
+  summaryBy,
+  pending,
+}: {
+  author: ReactNode;
+  createdAt: string;
+  symptoms: string;
+  answers: AnswerDto[];
+  summary?: string | null;
+  summaryBy?: string | null;
+  /** Shown after the patient's entry while nobody has answered yet. */
+  pending?: ReactNode;
+}) {
   const { t, dateTime } = useI18n();
-  if (answers.length === 0) return <p className="meta">{t.consultations.noAnswers}</p>;
   return (
-    <ol className="answers">
+    <ol className="thread">
+      <li className="thread__entry">
+        <p className="thread__by">
+          <strong>{author}</strong>
+          <time className="meta" dateTime={createdAt}>
+            {dateTime(createdAt)}
+          </time>
+        </p>
+        <p className="thread__text" dir="auto">
+          {symptoms}
+        </p>
+      </li>
       {answers.map((a) => (
-        <li key={a.id} className="answer">
-          <p className="answer__by">
+        <li key={a.id} className="thread__entry thread__entry--doctor ground">
+          <p className="thread__by">
             <strong>
               <bdi>{a.doctorName}</bdi>
             </strong>
@@ -89,11 +137,23 @@ export function Answers({ answers }: { answers: AnswerDto[] }) {
               {dateTime(a.createdAt)}
             </time>
           </p>
-          <p className="answer__text" dir="auto">
+          <p className="thread__text" dir="auto">
             {a.content}
           </p>
         </li>
       ))}
+      {summary && (
+        <li className="thread__entry thread__entry--doctor ground">
+          <p className="thread__by">
+            <strong>{summaryBy ? <bdi>{summaryBy}</bdi> : t.consultations.summary}</strong>
+            <span className="meta">{t.consultations.summary}</span>
+          </p>
+          <p className="thread__text" dir="auto">
+            {summary}
+          </p>
+        </li>
+      )}
+      {answers.length === 0 && !summary && pending && <li className="thread__pending meta">{pending}</li>}
     </ol>
   );
 }

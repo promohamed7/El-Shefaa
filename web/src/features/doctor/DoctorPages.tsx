@@ -1,5 +1,6 @@
-// The doctor's workspace (BE3-01, 03, 05): the queue of open questions in their specialty, their consultations,
-// answering, the patient's shared health profile, completing sessions, and their slots.
+// The doctor's clinic (BE3-01, 03, 05). It opens on what to do now (a session about to start, else the question that
+// has waited longest), lets the doctor move through the queue one answer after another, groups their own
+// consultations by what is left to do, and lays their open times out by day. The rules are in care/journey.ts.
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,13 +8,15 @@ import { ApiError } from "@/api/client";
 import { doctorsApi, consultationsApi, slotsApi } from "@/api/care";
 import { keys } from "@/api/keys";
 import { useAuth } from "@/auth/useSession";
-import type { DoctorConsultationDto } from "@/api/types";
+import type { DoctorConsultationDto, DoctorQueueItemDto, SlotDto } from "@/api/types";
 import { useI18n } from "@/i18n/I18nProvider";
-import { Button, Field, Input, LinkButton, Textarea } from "@/ui/controls";
+import { Button, Field, Input, LinkButton, Select, Textarea } from "@/ui/controls";
 import { ConfirmButton } from "@/ui/Dialog";
 import { Chip, Empty, ErrorNotice, QueryState, SkeletonList, fieldError, useErrorToast, useToast } from "@/ui/feedback";
 import { Facts, PageHeader, Pager, Section, SubNav } from "@/ui/layout";
-import { AttachmentList, Answers, ConsultationRoute, ConsultationStatusChip } from "@/features/care/shared";
+import { NextStep } from "@/ui/NextStep";
+import { doctorNext, groupForDoctor } from "@/features/care/journey";
+import { AttachmentList, CaseThread, ConsultationRoute, ConsultationStatusChip } from "@/features/care/shared";
 
 function DoctorNav() {
   const { t } = useI18n();
@@ -53,7 +56,7 @@ function DoctorState<T>({
 const PAGE_SIZE = 20;
 
 export function DoctorQueuePage() {
-  const { t, ago, specialty } = useI18n();
+  const { t } = useI18n();
   const [page, setPage] = useState(1);
   const queue = useQuery({
     queryKey: keys.doctorQueue(page),
@@ -64,36 +67,24 @@ export function DoctorQueuePage() {
   return (
     <div className="page">
       <DoctorNav />
-      <PageHeader title={t.doctor.tabs.queue} />
-      <DoctorState
-        query={queue}
-        empty={(list) => list.length === 0 && page === 1 && <Empty>{t.doctor.queueEmpty}</Empty>}
-      >
+      <PageHeader title={t.doctor.title} />
+      <DoctorState query={queue}>
         {(list) => (
           <>
-            <ul className="rows">
-              {list.map((q) => (
-                <li key={q.id} className="rows__item">
-                  <Link to={`/doctor/consultations/${q.id}`} className="rows__link">
-                    <span className="rows__main">
-                      <strong dir="auto">{q.title}</strong>
-                      <span className="meta">
-                        <bdi>{q.patientName}</bdi>
-                        {t.common.sep}
-                        {specialty(q.specialty)}
-                        {t.common.sep}
-                        {ago(q.createdAt)}
-                      </span>
-                    </span>
-                    <span className="rows__side">
-                      {q.isEmergency && <Chip tone="alert">{t.care.emergencyTitle}</Chip>}
-                      {q.attachmentCount > 0 && <span className="meta">{t.doctor.attachments(q.attachmentCount)}</span>}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <Pager page={page} onPage={setPage} hasMore={list.length === PAGE_SIZE} />
+            {page === 1 && <ClinicNext queue={list} />}
+            <Section title={t.doctor.tabs.queue}>
+              <p className="meta">{t.journey.queueOrder}</p>
+              {list.length === 0 && page === 1 ? (
+                <Empty>{t.doctor.queueEmpty}</Empty>
+              ) : (
+                <ul className="rows">
+                  {list.map((q, i) => (
+                    <QueueRow key={q.id} q={q} first={page === 1 && i === 0} />
+                  ))}
+                </ul>
+              )}
+              <Pager page={page} onPage={setPage} hasMore={list.length === PAGE_SIZE} />
+            </Section>
           </>
         )}
       </DoctorState>
@@ -101,37 +92,165 @@ export function DoctorQueuePage() {
   );
 }
 
+function QueueRow({ q, first }: { q: DoctorQueueItemDto; first: boolean }) {
+  const { t, ago } = useI18n();
+  return (
+    <li className={`rows__item${first ? " rows__item--turn" : ""}`}>
+      <Link to={`/doctor/consultations/${q.id}`} className="rows__link">
+        <span className="rows__main">
+          <strong dir="auto">{q.title}</strong>
+          <span className="meta">
+            <bdi>{q.patientName}</bdi>
+            {t.common.sep}
+            {t.journey.sent(ago(q.createdAt))}
+            {q.attachmentCount > 0 && (
+              <>
+                {t.common.sep}
+                {t.doctor.attachments(q.attachmentCount)}
+              </>
+            )}
+          </span>
+        </span>
+        <span className="rows__side">
+          {q.isEmergency && <Chip tone="alert">{t.care.emergencyTitle}</Chip>}
+          {first && <Chip tone="signal">{t.journey.nextUp}</Chip>}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** The clinic's next step, from doctorNext(): a session about to start, else the head of the queue. */
+function ClinicNext({ queue }: { queue: DoctorQueueItemDto[] }) {
+  const { t, ago, dateTime } = useI18n();
+  const [now] = useState(Date.now);
+  const mine = useQuery({ queryKey: keys.doctorConsultations, queryFn: () => doctorsApi.mine(), retry: false });
+  if (!mine.data) return null;
+  const next = doctorNext(groupForDoctor(mine.data).sessions, queue, now);
+  switch (next.kind) {
+    case "session":
+    case "laterSession": {
+      const c = next.session;
+      return (
+        <NextStep
+          title={(next.kind === "session" ? t.journey.sessionTitle : t.journey.laterSessionTitle)(c.patientName)}
+          when={c.scheduledAt && t.journey.when(dateTime(c.scheduledAt), ago(c.scheduledAt))}
+          actions={
+            <>
+              <LinkButton to={`/doctor/consultations/${c.id}`} variant="primary">
+                {t.journey.openSession}
+              </LinkButton>
+              {c.threadId && <LinkButton to={`/chat/${c.threadId}`}>{t.consultations.chat}</LinkButton>}
+            </>
+          }
+        >
+          <p>{next.kind === "session" ? t.journey.sessionBody : t.doctor.queueEmpty}</p>
+        </NextStep>
+      );
+    }
+    case "question": {
+      const q = next.question;
+      return (
+        <NextStep
+          title={t.journey.questionTitle}
+          actions={
+            <LinkButton to={`/doctor/consultations/${q.id}`} variant="primary">
+              {t.journey.openQuestion}
+            </LinkButton>
+          }
+        >
+          <p>
+            <strong dir="auto">{q.title}</strong>
+            {q.isEmergency && (
+              <>
+                {" "}
+                <Chip tone="alert">{t.care.emergencyTitle}</Chip>
+              </>
+            )}
+          </p>
+          <p>{t.journey.questionBody(ago(q.createdAt))}</p>
+        </NextStep>
+      );
+    }
+    case "idle":
+      return (
+        <NextStep
+          title={t.journey.idleTitle}
+          actions={
+            <LinkButton to="/doctor/slots" variant="primary">
+              {t.doctor.addSlot}
+            </LinkButton>
+          }
+        >
+          <p>{t.journey.idleBody}</p>
+        </NextStep>
+      );
+  }
+}
+
 export function DoctorConsultationsPage() {
-  const { t, dateTime, ago } = useI18n();
+  const { t } = useI18n();
   const list = useQuery({ queryKey: keys.doctorConsultations, queryFn: () => doctorsApi.mine(), retry: false });
   return (
     <div className="page">
       <DoctorNav />
       <PageHeader title={t.doctor.tabs.mine} />
       <DoctorState query={list} empty={(items) => items.length === 0 && <Empty>{t.doctor.mineEmpty}</Empty>}>
-        {(items) => (
-          <ul className="rows">
-            {items.map((c) => (
-              <li key={c.id} className="rows__item">
-                <Link to={`/doctor/consultations/${c.id}`} className="rows__link">
-                  <span className="rows__main">
-                    <strong dir="auto">{c.title}</strong>
-                    <span className="meta">
-                      <bdi>{c.patientName}</bdi>
-                      {t.common.sep}
-                      {c.scheduledAt ? dateTime(c.scheduledAt) : ago(c.createdAt)}
-                    </span>
-                  </span>
-                  <span className="rows__side">
-                    <ConsultationStatusChip status={c.status} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        {(items) => {
+          const groups = groupForDoctor(items);
+          return (
+            <>
+              <DoctorGroup title={t.journey.doctorGroups.sessions} items={groups.sessions} turn />
+              <DoctorGroup
+                title={t.journey.doctorGroups.followUps}
+                hint={t.journey.followUpHint}
+                items={groups.followUps}
+              />
+              <DoctorGroup title={t.journey.doctorGroups.done} items={groups.done} />
+            </>
+          );
+        }}
       </DoctorState>
     </div>
+  );
+}
+
+function DoctorGroup({
+  title,
+  hint,
+  items,
+  turn,
+}: {
+  title: string;
+  hint?: string;
+  items: DoctorConsultationDto[];
+  turn?: boolean;
+}) {
+  const { t, dateTime, ago } = useI18n();
+  if (items.length === 0) return null;
+  return (
+    <Section title={title}>
+      {hint && <p className="meta">{hint}</p>}
+      <ul className="rows">
+        {items.map((c) => (
+          <li key={c.id} className={`rows__item${turn ? " rows__item--turn" : ""}`}>
+            <Link to={`/doctor/consultations/${c.id}`} className="rows__link">
+              <span className="rows__main">
+                <strong dir="auto">{c.title}</strong>
+                <span className="meta">
+                  <bdi>{c.patientName}</bdi>
+                  {t.common.sep}
+                  {c.scheduledAt ? t.journey.when(dateTime(c.scheduledAt), ago(c.scheduledAt)) : ago(c.createdAt)}
+                </span>
+              </span>
+              <span className="rows__side">
+                <ConsultationStatusChip status={c.status} viewer="doctor" />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -144,7 +263,7 @@ export function DoctorConsultationPage() {
       {c.isPending ? (
         <SkeletonList count={2} />
       ) : c.data ? (
-        <Detail c={c.data} />
+        <Detail key={id} c={c.data} />
       ) : (
         <DoctorState query={c}>{() => null}</DoctorState>
       )}
@@ -153,36 +272,36 @@ export function DoctorConsultationPage() {
 }
 
 function Detail({ c }: { c: DoctorConsultationDto }) {
-  const { t, dateTime, specialty } = useI18n();
+  const { t, dateTime, ago, specialty } = useI18n();
   const { session } = useAuth();
-  // A booked session has its doctor from the start; a question gets one with its first answer.
-  const assigned = c.kind === "Session" || c.answers.some((a) => a.doctorId === session?.userId);
+  const [now] = useState(Date.now);
+  const [justAnswered, setJustAnswered] = useState(false);
   const queryClient = useQueryClient();
   const errorToast = useErrorToast();
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["doctor"] });
-  };
   const cancel = useMutation({
     mutationFn: () => consultationsApi.cancelSession(c.id),
-    onSuccess: refresh,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["doctor"] }),
     onError: errorToast,
   });
   const isSession = c.kind === "Session";
+  // A booked session has its doctor from the start; a question gets one with its first answer.
+  const assigned = isSession || c.answers.some((a) => a.doctorId === session?.userId);
   const canAnswer = !isSession && (c.status === "Open" || c.status === "Answered");
   const booked = isSession && c.status === "Booked";
+  const started = booked && c.scheduledAt != null && new Date(c.scheduledAt).getTime() <= now;
 
   return (
     <>
       <PageHeader
         back={
-          <LinkButton variant="quiet" to="/doctor/consultations">
+          <LinkButton variant="quiet" to={isSession ? "/doctor/consultations" : "/doctor"}>
             {t.common.back}
           </LinkButton>
         }
         title={<span dir="auto">{c.title}</span>}
         lead={
           <span className="row row--tight">
-            <ConsultationStatusChip status={c.status} />
+            <ConsultationStatusChip status={c.status} viewer="doctor" />
             <span>
               {t.enums.consultationKind[c.kind]}
               {t.common.sep}
@@ -191,67 +310,103 @@ function Detail({ c }: { c: DoctorConsultationDto }) {
             {c.isEmergency && <Chip tone="alert">{t.care.emergencyTitle}</Chip>}
           </span>
         }
-        actions={
-          isSession &&
-          c.threadId && (
-            <LinkButton to={`/chat/${c.threadId}`} variant={booked ? "default" : "quiet"}>
-              {t.consultations.chat}
-            </LinkButton>
-          )
-        }
       />
+      {justAnswered && <AfterAnswer currentId={c.id} />}
+      {booked && (
+        <NextStep
+          title={t.journey.sessionTitle(c.patientName)}
+          when={c.scheduledAt && t.journey.when(dateTime(c.scheduledAt), ago(c.scheduledAt))}
+          actions={
+            <>
+              {c.threadId && (
+                <LinkButton to={`/chat/${c.threadId}`} variant="primary">
+                  {t.consultations.chat}
+                </LinkButton>
+              )}
+              {!started && (
+                <ConfirmButton
+                  variant="quiet"
+                  label={t.consultations.cancelSession}
+                  question={t.consultations.cancelConfirm}
+                  busy={cancel.isPending}
+                  onConfirm={() => cancel.mutateAsync().catch(() => undefined)}
+                />
+              )}
+            </>
+          }
+        >
+          <p>{t.journey.sessionBody}</p>
+        </NextStep>
+      )}
       <ConsultationRoute kind={c.kind} status={c.status} />
       <div className="split">
         <div className="stack">
-          <Facts
-            items={[
-              { label: t.doctor.patient, value: <bdi>{c.patientName}</bdi> },
-              ...(c.scheduledAt ? [{ label: t.consultations.sessionAt, value: dateTime(c.scheduledAt) }] : []),
-            ]}
-          />
-          <Section title={t.consultations.symptoms}>
-            <p dir="auto" className="prewrap">
-              {c.symptoms}
-            </p>
+          <Section title={t.journey.patientCase}>
+            <CaseThread
+              author={<bdi>{c.patientName}</bdi>}
+              createdAt={c.createdAt}
+              symptoms={c.symptoms}
+              answers={c.answers}
+              summary={c.summary}
+            />
           </Section>
           {c.attachments.length > 0 && (
             <Section title={t.consultations.attachments}>
               <AttachmentList attachments={c.attachments} />
             </Section>
           )}
-          {!isSession && (
-            <Section title={t.consultations.answers}>
-              <Answers answers={c.answers} />
-            </Section>
-          )}
-          {c.summary && (
-            <Section title={t.consultations.summary}>
-              <p dir="auto" className="prewrap">
-                {c.summary}
-              </p>
-            </Section>
+          <HealthProfile id={c.id} shared={c.healthProfileShared} assigned={assigned} />
+          {isSession && !booked && c.threadId && (
+            <LinkButton to={`/chat/${c.threadId}`} variant="quiet">
+              {t.consultations.chat}
+            </LinkButton>
           )}
         </div>
-        <aside className="panel stack">
-          {canAnswer && <AnswerForm id={c.id} />}
-          {booked && <CompleteForm id={c.id} />}
-          <HealthProfile id={c.id} shared={c.healthProfileShared} assigned={assigned} />
-          {booked && (
-            <ConfirmButton
-              variant="quiet"
-              label={t.consultations.cancelSession}
-              question={t.consultations.cancelConfirm}
-              busy={cancel.isPending}
-              onConfirm={() => cancel.mutateAsync().catch(() => undefined)}
-            />
-          )}
-        </aside>
+        {(canAnswer || booked) && (
+          <aside className="panel stack">
+            {canAnswer && (
+              <AnswerForm
+                id={c.id}
+                followUp={c.status === "Answered"}
+                onAnswered={() => {
+                  setJustAnswered(true);
+                  window.scrollTo({ top: 0 });
+                }}
+              />
+            )}
+            {booked && <CompleteForm id={c.id} />}
+          </aside>
+        )}
       </div>
     </>
   );
 }
 
-function AnswerForm({ id }: { id: number }) {
+/** After an answer: the doctor moves on to the next question without going back to the list. */
+function AfterAnswer({ currentId }: { currentId: number }) {
+  const { t } = useI18n();
+  const queue = useQuery({ queryKey: keys.doctorQueue(1), queryFn: () => doctorsApi.queue(1, PAGE_SIZE) });
+  const rest = (queue.data ?? []).filter((q) => q.id !== currentId);
+  return (
+    <NextStep
+      title={t.journey.answerSentTitle}
+      actions={
+        <>
+          {rest[0] && (
+            <LinkButton to={`/doctor/consultations/${rest[0].id}`} variant="primary">
+              {t.journey.nextQuestion}
+            </LinkButton>
+          )}
+          <LinkButton to="/doctor">{t.journey.backToQueue}</LinkButton>
+        </>
+      }
+    >
+      {queue.data && <p>{t.journey.moreWaiting(rest.length)}</p>}
+    </NextStep>
+  );
+}
+
+function AnswerForm({ id, followUp, onAnswered }: { id: number; followUp: boolean; onAnswered: () => void }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -262,6 +417,7 @@ function AnswerForm({ id }: { id: number }) {
       setContent("");
       toast(t.doctor.answered);
       queryClient.invalidateQueries({ queryKey: ["doctor"] });
+      onAnswered();
     },
   });
   return (
@@ -272,6 +428,8 @@ function AnswerForm({ id }: { id: number }) {
         answer.mutate();
       }}
     >
+      <h2>{followUp ? t.journey.followUpTitle : t.journey.answerTitle}</h2>
+      {followUp && <p className="meta">{t.journey.followUpHint}</p>}
       <Field label={t.doctor.answer} error={fieldError(answer.error, "content")}>
         <Textarea
           rows={8}
@@ -362,15 +520,10 @@ function HealthProfile({ id, shared, assigned }: { id: number; shared: boolean; 
 }
 
 export function DoctorSlotsPage() {
-  const { t, dateTime } = useI18n();
-  const queryClient = useQueryClient();
-  const errorToast = useErrorToast();
-  const slots = useQuery({ queryKey: keys.mySlots, queryFn: () => slotsApi.mine(), retry: false });
-  const remove = useMutation({
-    mutationFn: slotsApi.remove,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.mySlots }),
-    onError: errorToast,
-  });
+  const { t } = useI18n();
+  // Past times are of no use here; ask only for what is still ahead.
+  const [from] = useState(() => new Date().toISOString());
+  const slots = useQuery({ queryKey: keys.mySlots, queryFn: () => slotsApi.mine(from), retry: false });
   return (
     <div className="page">
       <DoctorNav />
@@ -378,43 +531,11 @@ export function DoctorSlotsPage() {
       <div className="split">
         <DoctorState query={slots} empty={(list) => list.length === 0 && <Empty>{t.doctor.slotsEmpty}</Empty>}>
           {(list) => (
-            <ul className="rows">
-              {list.map((s) => (
-                <li key={s.id} className="rows__item rows__item--static">
-                  <span className="rows__main">
-                    <strong>{dateTime(s.startsAt)}</strong>
-                    <span className="meta">
-                      {t.slots.duration(
-                        Math.round((new Date(s.endsAt).getTime() - new Date(s.startsAt).getTime()) / 60_000),
-                      )}
-                    </span>
-                  </span>
-                  <span className="rows__side">
-                    {s.isBooked ? (
-                      <>
-                        <Chip>{t.doctor.slotBooked}</Chip>
-                        {s.consultationId && (
-                          <LinkButton variant="quiet" to={`/doctor/consultations/${s.consultationId}`}>
-                            {t.doctor.openSession}
-                          </LinkButton>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <Chip tone="quiet">{t.doctor.slotFree}</Chip>
-                        <Button
-                          variant="quiet"
-                          busy={remove.isPending && remove.variables === s.id}
-                          onClick={() => remove.mutate(s.id)}
-                        >
-                          {t.common.delete}
-                        </Button>
-                      </>
-                    )}
-                  </span>
-                </li>
+            <div className="stack">
+              {byDay(list).map(([day, items]) => (
+                <SlotDay key={day} day={day} slots={items} />
               ))}
-            </ul>
+            </div>
           )}
         </DoctorState>
         <aside className="panel">
@@ -425,35 +546,108 @@ export function DoctorSlotsPage() {
   );
 }
 
-/** A datetime-local value is the doctor's local time; the API takes UTC. */
-function toUtc(local: string): string {
-  return new Date(local).toISOString();
+/** Slots grouped by local calendar day, in time order. */
+function byDay(slots: SlotDto[]): [string, SlotDto[]][] {
+  const days = new Map<string, SlotDto[]>();
+  for (const s of [...slots].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
+    const d = new Date(s.startsAt);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    days.set(key, [...(days.get(key) ?? []), s]);
+  }
+  return [...days.entries()];
 }
 
+function SlotDay({ day, slots }: { day: string; slots: SlotDto[] }) {
+  const { t, date, time } = useI18n();
+  const queryClient = useQueryClient();
+  const errorToast = useErrorToast();
+  const remove = useMutation({
+    mutationFn: slotsApi.remove,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.mySlots }),
+    onError: errorToast,
+  });
+  const [today] = useState(() => new Date());
+  const tomorrow = new Date(today.getTime() + 86_400_000);
+  const same = (d: Date) => d.toDateString() === new Date(`${day}T00:00:00`).toDateString();
+  const label = same(today) ? t.journey.today : same(tomorrow) ? t.journey.tomorrow : date(day);
+  const booked = slots.filter((s) => s.isBooked).length;
+  return (
+    <Section title={label} actions={<span className="meta">{t.journey.freeCount(slots.length - booked, booked)}</span>}>
+      <ul className="rows">
+        {slots.map((s) => (
+          <li key={s.id} className={`rows__item rows__item--static${s.isBooked ? " rows__item--turn" : ""}`}>
+            <span className="rows__main">
+              <strong>{time(s.startsAt)}</strong>
+              <span className="meta">
+                {t.slots.duration(Math.round((new Date(s.endsAt).getTime() - new Date(s.startsAt).getTime()) / 60_000))}
+              </span>
+            </span>
+            <span className="rows__side">
+              {s.isBooked ? (
+                <>
+                  <Chip tone="signal">{t.doctor.slotBooked}</Chip>
+                  {s.consultationId && (
+                    <LinkButton variant="quiet" to={`/doctor/consultations/${s.consultationId}`}>
+                      {t.doctor.openSession}
+                    </LinkButton>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Chip tone="quiet">{t.doctor.slotFree}</Chip>
+                  <Button
+                    variant="quiet"
+                    busy={remove.isPending && remove.variables === s.id}
+                    onClick={() => remove.mutate(s.id)}
+                  >
+                    {t.common.delete}
+                  </Button>
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+const REPEATS = [1, 2, 4, 8];
+const WEEK = 7 * 86_400_000;
+
+/** One time, or the same time every week for a few weeks: each is its own slot in the API. */
 function SlotForm() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [startsAt, setStartsAt] = useState("");
   const [duration, setDuration] = useState(30);
+  const [weeks, setWeeks] = useState(1);
+  const [past, setPast] = useState(false);
   const create = useMutation({
-    mutationFn: () => slotsApi.create(toUtc(startsAt), duration),
-    onSuccess: () => {
-      toast(t.common.saved);
-      setStartsAt("");
-      queryClient.invalidateQueries({ queryKey: keys.mySlots });
+    mutationFn: async () => {
+      const first = new Date(startsAt).getTime();
+      for (let w = 0; w < weeks; w++) await slotsApi.create(new Date(first + w * WEEK).toISOString(), duration);
     },
+    onSuccess: () => {
+      toast(t.journey.created(weeks));
+      setStartsAt("");
+    },
+    // Some may have been added before a failure, so refresh either way.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.mySlots }),
   });
   return (
     <form
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
-        create.mutate();
+        const tooEarly = new Date(startsAt).getTime() <= Date.now();
+        setPast(tooEarly);
+        if (!tooEarly) create.mutate();
       }}
     >
       <h2>{t.doctor.addSlot}</h2>
-      <Field label={t.doctor.startsAt} error={fieldError(create.error, "startsAt")}>
+      <Field label={t.doctor.startsAt} error={past ? t.journey.pastError : fieldError(create.error, "startsAt")}>
         <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
       </Field>
       <Field
@@ -470,6 +664,15 @@ function SlotForm() {
           value={duration}
           onChange={(e) => setDuration(Number(e.target.value) || 30)}
         />
+      </Field>
+      <Field label={t.journey.repeat}>
+        <Select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
+          {REPEATS.map((w) => (
+            <option key={w} value={w}>
+              {w === 1 ? t.journey.repeatOnce : t.journey.repeatWeeks(w)}
+            </option>
+          ))}
+        </Select>
       </Field>
       <ErrorNotice error={create.error} />
       <Button type="submit" variant="primary" busy={create.isPending} disabled={!startsAt}>

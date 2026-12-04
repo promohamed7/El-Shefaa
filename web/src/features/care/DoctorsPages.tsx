@@ -10,10 +10,20 @@ import { useAuth } from "@/auth/useSession";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Button, Field, Input, LinkButton, Textarea } from "@/ui/controls";
 import { Dialog } from "@/ui/Dialog";
-import { EmergencyNotice, Empty, ErrorNotice, QueryState, SkeletonList, fieldError, useToast } from "@/ui/feedback";
+import {
+  EmergencyNotice,
+  Empty,
+  ErrorNotice,
+  Notice,
+  QueryState,
+  SkeletonList,
+  fieldError,
+  useToast,
+} from "@/ui/feedback";
 import { PageHeader, Section } from "@/ui/layout";
 import { DependentSelect, SpecialtySelect } from "@/ui/pickers";
 import { ReportButton } from "@/features/trust/TrustDialogs";
+import { clearDraft, readDraft } from "./draft";
 import { CareNav, DisclaimerCheck } from "./shared";
 
 function DoctorStats({ doctor }: { doctor: DoctorProfileDto }) {
@@ -219,8 +229,9 @@ function BookDialog({ slot, onClose }: { slot: AvailableSlotDto; onClose: () => 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [title, setTitle] = useState("");
-  const [symptoms, setSymptoms] = useState("");
+  const [draft] = useState(readDraft);
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [symptoms, setSymptoms] = useState(draft?.symptoms ?? "");
   const [dependentId, setDependentId] = useState<number | null>(null);
   const [accepted, setAccepted] = useState(false);
   const book = useMutation({
@@ -232,6 +243,7 @@ function BookDialog({ slot, onClose }: { slot: AvailableSlotDto; onClose: () => 
         acceptDisclaimer: accepted,
       }),
     onSuccess: (result) => {
+      clearDraft();
       queryClient.invalidateQueries({ queryKey: ["care"] });
       queryClient.invalidateQueries({ queryKey: keys.threads });
       if (!result.isEmergency) {
@@ -268,6 +280,7 @@ function BookDialog({ slot, onClose }: { slot: AvailableSlotDto; onClose: () => 
             {t.common.sep}
             {dateTime(slot.startsAt)}
           </p>
+          {draft && <Notice>{t.journey.draftNote}</Notice>}
           <Field label={t.consultations.title} error={fieldError(err, "title")}>
             <Input
               maxLength={200}

@@ -477,6 +477,99 @@ export const en: Dict = {
     alreadyRated: "You already rated this consultation.",
   },
 
+  journey: {
+    waitingTitle: (specialty: string) => `Your question is waiting for a ${specialty} doctor`,
+    waitingBody:
+      "Doctors answer in order, emergencies first. Until one does, add photos of tests or prescriptions and share your health profile so the answer is more precise.",
+    answeredTitle: (doctor: string) => `${doctor} answered your question`,
+    answeredBody:
+      "Read the answer below. If your problem is solved, close the question and rate the doctor; if you need to talk to them yourself, book a session with them.",
+    closeResolved: "Solved, close the question",
+    bookSameDoctor: "Book a session with this doctor",
+    closedTitle: "This question is closed",
+    closedBody:
+      "If the symptoms come back or something new appears, start over and we point you to the right specialty.",
+    upcomingTitle: (doctor: string) => `Your session with ${doctor}`,
+    when: (date: string, relative: string) => `${date} (${relative})`,
+    upcomingBody:
+      "The chat is open already, so you can write to the doctor before the time. If you can't make it, cancel early so someone else can take the time.",
+    inSessionTitle: "Your session is on now",
+    inSessionBody: "Open the chat with the doctor. A session can't be cancelled once it has started.",
+    completedTitle: "The session is over",
+    completedBody: "The doctor's summary is below. Rate the session, and book again if you need a follow-up.",
+    cancelledTitle: "The session was cancelled",
+    cancelledBody: "You can book another time in the same specialty.",
+    bookAnother: "Book another time",
+    startOver: "Start over",
+    you: "You",
+    conversation: "Case and answers",
+    groups: { yourMove: "Waiting on you", waiting: "Waiting for a doctor", done: "Finished" },
+    nowTitle: "Your current consultations",
+    allConsultations: (n: number) => `All your consultations (${n})`,
+    draftNote: "We filled in the symptoms from your answers. Change anything you like.",
+
+    decisionTitle: "How to continue",
+    recommended: "Recommended",
+    routes: {
+      question: {
+        title: "Ask a written question",
+        body: (specialty: string) =>
+          `Free. A ${specialty} doctor answers in writing, and you can attach photos and test results. Questions are answered in order, emergencies first.`,
+        action: "Write the question",
+      },
+      session: {
+        title: "Book an online session",
+        body: (when: string, doctor: string) =>
+          `The earliest time is ${when} with ${doctor}. You chat with the doctor at that time.`,
+        none: "There are no open times in this specialty right now.",
+        action: "Pick a time",
+      },
+      inPerson: {
+        title: "See a doctor today",
+        body: "Your symptoms need a doctor today, and no online session is close enough. If they get worse, call an ambulance on 123.",
+      },
+    },
+    why: {
+      question: "The symptoms aren't urgent, so a written question is enough.",
+      session: "You should talk to a doctor directly, and a time is open soon.",
+      inPerson: "You need a doctor today.",
+    },
+
+    sessionTitle: (patient: string) => `Your session with ${patient}`,
+    sessionBody: "Open the chat at the time. When you finish, write a summary for the patient to close the session.",
+    laterSessionTitle: (patient: string) => `Your next session, with ${patient}`,
+    questionTitle: "Next in line",
+    questionBody: (sent: string) => `Sent ${sent}.`,
+    idleTitle: "Nobody is waiting for you right now",
+    idleBody: "Add open times so patients can book sessions with you.",
+    openQuestion: "Open the question",
+    openSession: "Open the session",
+    sent: (ago: string) => `Sent ${ago}`,
+    nextUp: "Next up",
+    queueOrder: "Emergencies first, then whoever has waited longest.",
+    moreWaiting: (n: number) =>
+      n === 0
+        ? "No other questions are waiting in your specialty right now."
+        : `${n} more ${n === 1 ? "question is" : "questions are"} waiting in your specialty.`,
+    answerSentTitle: "Your answer reached the patient",
+    nextQuestion: "Next question",
+    backToQueue: "Back to the questions",
+    answerTitle: "Your answer",
+    followUpTitle: "Add a follow-up",
+    followUpHint: "You can add follow-ups until the patient closes the question.",
+    patientCase: "The patient's case",
+    doctorGroups: { sessions: "Upcoming sessions", followUps: "Questions you answered", done: "Finished" },
+
+    repeat: "Repeat",
+    repeatOnce: "Just once",
+    repeatWeeks: (w: number) => `Every week for ${w} weeks`,
+    created: (n: number) => (n === 1 ? "The time was added." : `${n} times were added.`),
+    pastError: "Pick a time in the future.",
+    today: "Today",
+    tomorrow: "Tomorrow",
+    freeCount: (free: number, booked: number) => `${free} open, ${booked} booked`,
+  },
+
   doctors: {
     title: "Doctors",
     lead: "Verified doctors who answer questions and hold online sessions.",

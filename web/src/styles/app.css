@@ -415,8 +415,145 @@ code.id {
   white-space: nowrap;
 }
 .subnav__link.active {
-  background: var(--surface);
+  background: var(--signal);
+  color: var(--on-signal);
+}
+
+/* ---------- Grounds: olive, beige and lime on one page ----------
+   Each colour has one job, in both themes:
+   - olive frames: it is the voice of the app (where you are, what happens next);
+   - beige holds content: your listings, questions, answers;
+   - lime is your move: the active tab, the primary action, anything waiting on the person looking at it.
+   A "ground" flips the theme for everything inside it, so the frame is olive on the beige page in the light theme
+   and beige on the olive page in the dark one. Components inside keep working because they only read the tokens. */
+[data-theme="light"] :is(.ground, .page-head, .page > .subnav) {
+  --bg: var(--olive-900);
+  --surface: var(--olive-800);
+  --surface-sunken: var(--olive-1000);
+  --ink: var(--paper-50);
+  --ink-muted: var(--stone-400);
+  --line-subtle: var(--olive-800);
+  --line-control: var(--stone-400);
+  --link: var(--lime-500);
+  --focus: var(--lime-500);
+  --signal-tint: var(--lime-900);
+  --on-signal-tint: var(--paper-50);
+  --alert: var(--clay-300);
+  --alert-tint: var(--clay-900);
+  --on-alert-tint: var(--clay-300);
+}
+[data-theme="dark"] :is(.ground, .page-head, .page > .subnav) {
+  --bg: var(--sand-200);
+  --surface: var(--paper-0);
+  --surface-sunken: var(--paper-50);
+  --ink: var(--olive-900);
+  --ink-muted: var(--olive-800);
+  --line-subtle: var(--stone-400);
+  --line-control: var(--olive-600);
+  --link: var(--lime-700);
+  --focus: var(--olive-900);
+  --signal-tint: var(--lime-100);
+  --on-signal-tint: var(--olive-900);
+  --alert: var(--clay-600);
+  --alert-tint: var(--clay-100);
+  --on-alert-tint: var(--clay-600);
+}
+.ground {
+  background: var(--bg);
   color: var(--ink);
+}
+
+/* The band: the sub-navigation and the page head share one full-width olive (light) or beige (dark) strip.
+   border-image paints the colour past the content column to both edges without adding scroll width. */
+.page > .subnav,
+.page-head {
+  color: var(--ink);
+  border-image: conic-gradient(var(--bg) 0 0) fill 0 / /0 100vmax;
+}
+.page > :is(.subnav, .page-head):first-child {
+  margin-block-start: calc(var(--space-6) * -1);
+}
+.page > .subnav {
+  padding-block-start: var(--space-4);
+}
+.page > .subnav:not(:has(+ .page-head)) {
+  padding-block-end: var(--space-4);
+}
+.page > .subnav + .page-head {
+  margin-block-start: 0;
+  padding-block-start: var(--space-5);
+}
+.page > .page-head:first-child {
+  padding-block-start: var(--space-6);
+}
+.page-head {
+  padding-block-end: var(--space-6);
+}
+.page-head + * {
+  margin-block-start: var(--space-6);
+}
+.page > .subnav .subnav__link.active {
+  background: var(--signal);
+  color: var(--on-signal);
+}
+
+/* The next step: what this person should do now, on the opposite ground so it reads first on the page. */
+.next {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+}
+.next h2 {
+  margin: 0;
+  font: var(--text-title);
+}
+.next p {
+  margin: 0;
+  max-inline-size: 62ch;
+}
+.next__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.next__when {
+  font: var(--text-heading);
+  color: var(--ink);
+}
+
+/* The other ways forward, under the recommended one. */
+.options {
+  list-style: none;
+  margin-inline: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.option {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.option h3 {
+  margin: 0;
+  font: var(--text-heading);
+}
+.option p {
+  margin: 0;
+}
+
+/* A row that waits on the person looking at it carries the lime tint. */
+.rows__item--turn {
+  background: var(--signal-tint);
+  color: var(--on-signal-tint);
+}
+.rows__item--turn .meta {
+  color: inherit;
 }
 
 /* ---------- Buttons, chips, notices ---------- */
@@ -862,7 +999,7 @@ label.btn {
 /* ---------- The route ---------- */
 .route {
   list-style: none;
-  margin: 0;
+  margin-inline: 0;
   padding: var(--space-2) 0 0;
   display: grid;
   align-items: start;
@@ -1137,28 +1274,42 @@ label.btn {
 }
 
 /* ---------- Care ---------- */
-.answers {
+.thread {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: var(--space-3);
 }
-.answer {
+.thread__entry {
   padding: var(--space-4);
   border-radius: var(--radius-md);
   background: var(--surface);
+  margin-inline-end: var(--space-7);
 }
-.answer__by {
+/* The doctor's words: on the opposite ground and set in from the other side, like the other voice in a chat. */
+.thread__entry--doctor {
+  margin-inline: var(--space-7) 0;
+}
+@media (max-width: 640px) {
+  .thread__entry,
+  .thread__entry--doctor {
+    margin-inline: 0;
+  }
+}
+.thread__by {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
   align-items: baseline;
-  margin-block-end: var(--space-2);
+  margin: 0 0 var(--space-2);
 }
-.answer__text {
+.thread__text {
   margin: 0;
   white-space: pre-wrap;
+}
+.thread__pending {
+  padding-inline: var(--space-4);
 }
 .files {
   list-style: none;

@@ -16,14 +16,22 @@ someone asks for it, the donor accepts, the seeker collects it with a code. The 
 
 ## Colour
 
-Olive ink on paper, stone for sunken wells, clay only for alerts, lime as the signal.
+Olive, beige and lime share every page, in both themes, and each one has a job. (The brand kit keeps lime to one
+place per view; the app uses it wherever something waits on the person, which can be more than one place.)
 
-- **Lime appears once per view.** It marks the single thing that matters on the page: the primary action, the handover
-  code, or the end of a route. Status chips are never lime; the word carries the status, and only `alert` (clay) and
-  `quiet` tones exist besides the default.
+- **Olive frames.** It is the app talking: where you are (the band that holds the sub-nav and the page title) and what
+  to do next (the next-step panel). In the light theme these are olive on a beige page; in the dark theme they flip
+  to beige on an olive page. A `.ground` (and the band) swaps the theme's tokens for everything inside it, so buttons,
+  chips and links inside keep working without overrides.
+- **Beige holds content.** Your listings, questions, answers and forms sit on `--surface` in the page's own colour.
+- **Lime is your move.** The active tab, the primary action, and anything waiting on the person looking at it: a row
+  that needs you (`.rows__item--turn`), an answer you have not read, a question at the head of a doctor's queue
+  (chip tone `signal`). Lime never marks something that is waiting on someone else.
+- Status chips take their tone from the viewer: an answered question is lime for the patient (they should read it)
+  and plain for the doctor (they are done); an open question is the reverse.
 - Clay always comes with words (an error, an emergency, a declined request), never as colour alone.
-- Both themes come from the tokens. The dark theme puts the top bar on `--bg` because the on-dark logo files carry
-  their own olive-950 background. Switching theme suspends transitions for one frame so colours change together.
+- The dark top bar sits on `--bg` because the on-dark logo files carry their own olive-950 background. Switching theme
+  suspends transitions for one frame so colours change together.
 
 ## Type
 
@@ -67,17 +75,39 @@ Only what answers a person's action, plus the route reveal.
 - Errors say what went wrong and what to do; the API's validation messages are shown on the field they belong to.
 - Emergency guidance (call 123) always comes before any other result.
 
+## Care journeys
+
+The rules live in `features/care/journey.ts`, apart from the pages, and each follows a rule in the API.
+
+- **One next step per page.** A consultation page opens with a `NextStep` panel that names where it stands and the one
+  thing to do now: wait (and attach files meanwhile), read the answer and close it or book the same doctor, join the
+  session, rate the doctor. Cancelling is offered only before a session starts, as the API allows.
+- **Lists are grouped by whose move it is**, not filtered by status. The patient sees "waiting on you" (sessions
+  soonest first, then answers), "waiting on a doctor" (oldest first) and "finished". The doctor sees sessions,
+  questions they can still follow up, and finished ones.
+- **Triage ends in a decision.** The urgency and the earliest open slot in the specialty pick one route: a question
+  for low urgency; a session within a week for medium (else a question); a session within a day for high (else go in
+  person today). The recommended route says why; the others stay one tap away. Emergencies show the 123 message and no
+  routes.
+- **Nothing is typed twice.** Triage keeps the symptoms, age and follow-up answers as a draft in `sessionStorage`; the
+  question form and the booking dialog start from it and clear it once sent.
+- **The doctor's clinic shows one thing to do now**: a session that started or starts within two hours, else the
+  head of the queue (the API orders it emergencies first, then oldest), else the next session, else adding slots.
+  After an answer, the next question is one tap away.
+- Slots are grouped by day with free and booked counts and can repeat weekly, so a doctor sets a month in one go.
+
 ## Components
 
 All shared UI lives in `src/ui`:
 
-| File | What it holds |
-| --- | --- |
-| `controls.tsx` | Button, LinkButton, Field, Input, Select, Textarea, Choice (pill radios), Check, Stars |
-| `feedback.tsx` | Chip, Notice, EmergencyNotice, ErrorNotice, Empty, Skeleton, QueryState, toasts |
-| `layout.tsx` | PageHeader, Section, SubNav, Facts, Pager |
-| `Dialog.tsx` | Dialog and ConfirmButton (native `<dialog>`) |
-| `RouteTrack.tsx` | The route of a donation, request or consultation |
-| `pickers.tsx` | Medicine, governorate, blood type and file pickers, LocateButton |
-| `brand.tsx` | Logo and brand symbols, switching with the theme |
-| `usePrivateFile.ts` | Opens a token-protected file (prescription, attachment) in a new tab |
+| File                | What it holds                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `controls.tsx`      | Button, LinkButton, Field, Input, Select, Textarea, Choice (pill radios), Check, Stars |
+| `feedback.tsx`      | Chip, Notice, EmergencyNotice, ErrorNotice, Empty, Skeleton, QueryState, toasts        |
+| `layout.tsx`        | PageHeader, Section, SubNav, Facts, Pager                                              |
+| `Dialog.tsx`        | Dialog and ConfirmButton (native `<dialog>`)                                           |
+| `NextStep.tsx`      | The next-step panel on the opposite ground                                             |
+| `RouteTrack.tsx`    | The route of a donation, request or consultation                                       |
+| `pickers.tsx`       | Medicine, governorate, blood type and file pickers, LocateButton                       |
+| `brand.tsx`         | Logo and brand symbols, switching with the theme                                       |
+| `usePrivateFile.ts` | Opens a token-protected file (prescription, attachment) in a new tab                   |

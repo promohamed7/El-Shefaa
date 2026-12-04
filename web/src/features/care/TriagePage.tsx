@@ -1,14 +1,22 @@
-// /care: symptom triage (BE3-09). The user describes symptoms, answers up to a few follow-up questions, and gets the
-// specialty and how urgent it is. An emergency answer replaces everything else on the screen.
+// /care: symptom triage (BE3-09). The patient describes symptoms, answers up to a few follow-up questions, and gets the
+// specialty, how urgent it is, and one recommended way to continue (a written question, a session, or a doctor today),
+// with what they told triage carried into the next form. An emergency answer replaces everything else on the screen.
+// A returning patient sees their current consultations first.
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { triageApi } from "@/api/care";
+import { Link } from "react-router";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { consultationsApi, slotsApi, triageApi } from "@/api/care";
+import { keys } from "@/api/keys";
 import type { TriageResult, TriageTurn } from "@/api/types";
 import { useAuth } from "@/auth/useSession";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Button, Field, Input, LinkButton, Textarea } from "@/ui/controls";
 import { Chip, EmergencyNotice, ErrorNotice, fieldError } from "@/ui/feedback";
-import { PageHeader } from "@/ui/layout";
+import { PageHeader, Section } from "@/ui/layout";
+import { NextStep } from "@/ui/NextStep";
+import { ConsultationRow } from "./ConsultationPages";
+import { draftFromTriage, saveDraft } from "./draft";
+import { groupForPatient, recommendRoute, type CareRoute } from "./journey";
 import { CareNav } from "./shared";
 
 const MAX_TURNS = 10;
@@ -29,6 +37,10 @@ export function TriagePage() {
       setTurns(answers);
       setResult(r);
       setAnswer("");
+      if (!r.isEmergency) {
+        const asked = answers.map((turn) => ({ question: server(turn.question), answer: turn.answer }));
+        saveDraft(draftFromTriage(symptoms, age ? `${t.triage.age}: ${age}` : null, asked, r.specialty));
+      }
     },
   });
 
@@ -41,7 +53,6 @@ export function TriagePage() {
 
   const asking = result?.followUpQuestion && !result.isEmergency && turns.length < MAX_TURNS;
   const done = result && !asking;
-  const query = result?.specialty ? `?specialty=${encodeURIComponent(result.specialty)}` : "";
 
   return (
     <div className="page page--form">
@@ -49,6 +60,8 @@ export function TriagePage() {
       <PageHeader title={t.care.title} lead={t.care.lead} />
 
       {result?.isEmergency && <EmergencyNotice signs={result.warningSigns.map(server)} />}
+
+      {!result && session && <CareNow />}
 
       {!result && (
         <form
@@ -140,35 +153,128 @@ export function TriagePage() {
                   </Chip>
                 </p>
               )}
-              <p dir="auto">{server(result.advice)}</p>
+              {/* With a decision below, the advice is said there in the person's language; the API's own line would
+                  repeat it (and is English only). It stays for the cases that get no decision. */}
+              {(result.isEmergency || !result.specialty) && <p dir="auto">{server(result.advice)}</p>}
               <p className="meta">
                 {t.triage.source[result.source]}
                 {t.common.sep}
                 {server(result.disclaimer)}
               </p>
-              {!result.isEmergency && (
-                <div className="form__actions">
-                  <LinkButton
-                    to={session ? `/care/ask${query}` : `/login?next=${encodeURIComponent(`/care/ask${query}`)}`}
-                    variant="primary"
-                  >
-                    {t.triage.ask}
-                  </LinkButton>
-                  <LinkButton to={`/slots${query}`}>{t.triage.book}</LinkButton>
-                  <Button variant="quiet" onClick={restart}>
-                    {t.triage.restart}
-                  </Button>
-                </div>
-              )}
-              {result.isEmergency && (
-                <Button variant="quiet" onClick={restart}>
-                  {t.triage.restart}
-                </Button>
-              )}
+            </div>
+          )}
+          {done && !result.isEmergency && result.specialty && (
+            <CareDecision result={result} specialtyName={result.specialty} signedIn={Boolean(session)} />
+          )}
+          {done && (
+            <div className="form__actions">
+              <Button variant="quiet" onClick={restart}>
+                {t.triage.restart}
+              </Button>
             </div>
           )}
         </section>
       )}
     </div>
+  );
+}
+
+/** A returning patient's open consultations, before the triage form: the things waiting on them first. */
+function CareNow() {
+  const { t } = useI18n();
+  const list = useQuery({ queryKey: keys.myConsultations, queryFn: () => consultationsApi.mine() });
+  if (!list.data) return null;
+  const { yourMove, waiting } = groupForPatient(list.data);
+  const current = [...yourMove.map((c) => ({ c, turn: true })), ...waiting.map((c) => ({ c, turn: false }))];
+  if (current.length === 0) return null;
+  return (
+    <Section
+      title={t.journey.nowTitle}
+      actions={<Link to="/consultations">{t.journey.allConsultations(list.data.length)}</Link>}
+    >
+      <ul className="rows">
+        {current.slice(0, 3).map(({ c, turn }) => (
+          <ConsultationRow key={c.id} c={c} turn={turn} />
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** One recommended way forward (see recommendRoute), with the reason, and the other ways underneath. */
+function CareDecision({
+  result,
+  specialtyName,
+  signedIn,
+}: {
+  result: TriageResult;
+  specialtyName: string;
+  signedIn: boolean;
+}) {
+  const { t, specialty, dateTime, ago } = useI18n();
+  const [now] = useState(Date.now);
+  const slots = useQuery({
+    queryKey: keys.slots({ specialty: specialtyName }),
+    queryFn: () => slotsApi.available({ specialty: specialtyName }),
+  });
+  if (slots.isPending) return null;
+  const earliest = [...(slots.data ?? [])].sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] ?? null;
+  const route = recommendRoute(result.urgency, earliest?.startsAt ?? null, now);
+  const q = `?specialty=${encodeURIComponent(specialtyName)}`;
+  const guard = (to: string) => (signedIn ? to : `/login?next=${encodeURIComponent(to)}`);
+
+  const options: Record<
+    Exclude<CareRoute, "inPerson">,
+    { title: string; body: string; to: string | null; action: string }
+  > = {
+    question: {
+      title: t.journey.routes.question.title,
+      body: t.journey.routes.question.body(specialty(specialtyName)),
+      to: guard(`/care/ask${q}`),
+      action: t.journey.routes.question.action,
+    },
+    session: {
+      title: t.journey.routes.session.title,
+      body: earliest
+        ? t.journey.routes.session.body(
+            t.journey.when(dateTime(earliest.startsAt), ago(earliest.startsAt)),
+            earliest.doctorName,
+          )
+        : t.journey.routes.session.none,
+      to: earliest ? `/slots${q}` : null,
+      action: t.journey.routes.session.action,
+    },
+  };
+  const others = (Object.keys(options) as (keyof typeof options)[]).filter((k) => k !== route);
+
+  return (
+    <section className="stack" aria-label={t.journey.decisionTitle}>
+      <h2>{t.journey.decisionTitle}</h2>
+      <NextStep
+        title={route === "inPerson" ? t.journey.routes.inPerson.title : options[route].title}
+        actions={
+          route !== "inPerson" &&
+          options[route].to && (
+            <LinkButton to={options[route].to} variant="primary">
+              {options[route].action}
+            </LinkButton>
+          )
+        }
+      >
+        <p>
+          <Chip tone="signal">{t.journey.recommended}</Chip> {t.journey.why[route]}
+        </p>
+        <p>{route === "inPerson" ? t.journey.routes.inPerson.body : options[route].body}</p>
+      </NextStep>
+      <ul className="options">
+        {others.map((k) => (
+          <li key={k} className="option">
+            <h3>{options[k].title}</h3>
+            <p className="meta">{options[k].body}</p>
+            {options[k].to && <LinkButton to={options[k].to}>{options[k].action}</LinkButton>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -5,9 +5,9 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { consultationsApi } from "@/api/care";
 import { keys } from "@/api/keys";
-import type { ConsultationDto, ConsultationStatus, CreateConsultationResult } from "@/api/types";
+import type { ConsultationDto, CreateConsultationResult } from "@/api/types";
 import { useI18n } from "@/i18n/I18nProvider";
-import { Button, Check, Field, Input, LinkButton, Select, Stars, Textarea } from "@/ui/controls";
+import { Button, Check, Field, Input, LinkButton, Stars, Textarea } from "@/ui/controls";
 import { ConfirmButton } from "@/ui/Dialog";
 import {
   EmergencyNotice,
@@ -21,8 +21,18 @@ import {
   useToast,
 } from "@/ui/feedback";
 import { Facts, PageHeader, Section } from "@/ui/layout";
+import { NextStep } from "@/ui/NextStep";
 import { DependentSelect, FilePicker, SpecialtySelect } from "@/ui/pickers";
-import { AttachmentList, Answers, CareNav, ConsultationRoute, ConsultationStatusChip, DisclaimerCheck } from "./shared";
+import { clearDraft, readDraft } from "./draft";
+import { groupForPatient, patientStep, type PatientStep } from "./journey";
+import {
+  AttachmentList,
+  CareNav,
+  CaseThread,
+  ConsultationRoute,
+  ConsultationStatusChip,
+  DisclaimerCheck,
+} from "./shared";
 
 export function AskPage() {
   const { t } = useI18n();
@@ -30,9 +40,10 @@ export function AskPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [params] = useSearchParams();
-  const [specialty, setSpecialty] = useState(params.get("specialty") ?? "");
-  const [title, setTitle] = useState("");
-  const [symptoms, setSymptoms] = useState("");
+  const [draft] = useState(readDraft);
+  const [specialty, setSpecialty] = useState(params.get("specialty") ?? draft?.specialty ?? "");
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [symptoms, setSymptoms] = useState(draft?.symptoms ?? "");
   const [anonymous, setAnonymous] = useState(false);
   const [dependentId, setDependentId] = useState<number | null>(null);
   const [accepted, setAccepted] = useState(false);
@@ -50,6 +61,7 @@ export function AskPage() {
       }),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: keys.myConsultations });
+      clearDraft();
       if (result.isEmergency) {
         // The question is saved, but the person must see the emergency advice before anything else.
         setEmergency(result);
@@ -77,6 +89,7 @@ export function AskPage() {
     <div className="page page--form">
       <CareNav />
       <PageHeader title={t.consultations.newTitle} />
+      {draft && <Notice>{t.journey.draftNote}</Notice>}
       <form
         className="form"
         noValidate
@@ -115,38 +128,20 @@ export function AskPage() {
   );
 }
 
-const STATUSES: ConsultationStatus[] = ["Open", "Answered", "Closed", "Booked", "Completed", "Cancelled"];
-
 export function MyConsultationsPage() {
-  const { t, ago, specialty } = useI18n();
-  const [status, setStatus] = useState<ConsultationStatus | "">("");
-  const list = useQuery({
-    queryKey: [...keys.myConsultations, status],
-    queryFn: () => consultationsApi.mine(status || undefined),
-  });
+  const { t } = useI18n();
+  const list = useQuery({ queryKey: keys.myConsultations, queryFn: () => consultationsApi.mine() });
   return (
     <div className="page">
       <CareNav />
       <PageHeader
         title={t.consultations.mineTitle}
         actions={
-          <LinkButton to="/care/ask" variant="primary">
+          <LinkButton to="/care" variant="primary">
             {t.consultations.newTitle}
           </LinkButton>
         }
       />
-      <div className="filters filters--inline">
-        <Field label={t.admin.status}>
-          <Select value={status} onChange={(e) => setStatus(e.target.value as ConsultationStatus | "")}>
-            <option value="">{t.common.all}</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t.enums.consultationStatus[s]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
       <QueryState
         query={list}
         empty={(items) =>
@@ -155,31 +150,62 @@ export function MyConsultationsPage() {
           )
         }
       >
-        {(items) => (
-          <ul className="rows">
-            {items.map((c) => (
-              <li key={c.id} className="rows__item">
-                <Link to={`/consultations/${c.id}`} className="rows__link">
-                  <span className="rows__main">
-                    <strong dir="auto">{c.title}</strong>
-                    <span className="meta">
-                      {t.enums.consultationKind[c.kind]}
-                      {t.common.sep}
-                      {specialty(c.specialty)}
-                      {t.common.sep}
-                      {ago(c.createdAt)}
-                    </span>
-                  </span>
-                  <span className="rows__side">
-                    <ConsultationStatusChip status={c.status} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        {(items) => {
+          const groups = groupForPatient(items);
+          return (
+            <>
+              <ConsultationGroup title={t.journey.groups.yourMove} items={groups.yourMove} turn />
+              <ConsultationGroup title={t.journey.groups.waiting} items={groups.waiting} />
+              <ConsultationGroup title={t.journey.groups.done} items={groups.done} />
+            </>
+          );
+        }}
       </QueryState>
     </div>
+  );
+}
+
+function ConsultationGroup({ title, items, turn }: { title: string; items: ConsultationDto[]; turn?: boolean }) {
+  if (items.length === 0) return null;
+  return (
+    <Section title={title}>
+      <ul className="rows">
+        {items.map((c) => (
+          <ConsultationRow key={c.id} c={c} turn={turn} />
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** One consultation in a list, with the one fact that matters for its state: when a session is, who answered, or
+ *  how long a question has waited. */
+export function ConsultationRow({ c, turn }: { c: ConsultationDto; turn?: boolean }) {
+  const { t, ago, dateTime, specialty } = useI18n();
+  const context =
+    c.status === "Booked" && c.scheduledAt
+      ? t.journey.when(dateTime(c.scheduledAt), ago(c.scheduledAt))
+      : c.doctorName
+        ? c.doctorName
+        : t.journey.sent(ago(c.createdAt));
+  return (
+    <li className={`rows__item${turn ? " rows__item--turn" : ""}`}>
+      <Link to={`/consultations/${c.id}`} className="rows__link">
+        <span className="rows__main">
+          <strong dir="auto">{c.title}</strong>
+          <span className="meta">
+            {t.enums.consultationKind[c.kind]}
+            {t.common.sep}
+            {specialty(c.specialty)}
+            {t.common.sep}
+            <bdi>{context}</bdi>
+          </span>
+        </span>
+        <span className="rows__side">
+          <ConsultationStatusChip status={c.status} />
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -204,30 +230,20 @@ function ConsultationDetail({ c }: { c: ConsultationDto }) {
   const { t, dateTime, specialty } = useI18n();
   const queryClient = useQueryClient();
   const errorToast = useErrorToast();
+  const [now] = useState(Date.now);
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: keys.consultation(c.id) });
     queryClient.invalidateQueries({ queryKey: keys.myConsultations, exact: false });
   };
-  const close = useMutation({
-    mutationFn: () => consultationsApi.close(c.id),
-    onSuccess: refresh,
-    onError: errorToast,
-  });
-  const cancel = useMutation({
-    mutationFn: () => consultationsApi.cancelSession(c.id),
-    onSuccess: refresh,
-    onError: errorToast,
-  });
   const share = useMutation({
     mutationFn: (v: boolean) => consultationsApi.shareHealthProfile(c.id, v),
     onSuccess: refresh,
     onError: errorToast,
   });
 
-  const isSession = c.kind === "Session";
-  const finished = c.status === "Closed" || c.status === "Completed" || c.status === "Cancelled";
-  const canRate = c.doctorId != null && (c.status === "Answered" || c.status === "Closed" || c.status === "Completed");
-  const sessionLive = isSession && c.status === "Booked";
+  const step = patientStep(c, now);
+  const finished = step === "closed" || step === "completed" || step === "cancelled";
+  const canAttach = !finished && c.attachments.length < 5;
 
   return (
     <>
@@ -248,50 +264,40 @@ function ConsultationDetail({ c }: { c: ConsultationDto }) {
             </span>
           </span>
         }
-        actions={
-          sessionLive &&
-          c.threadId && (
-            <LinkButton to={`/chat/${c.threadId}`} variant="primary">
-              {t.consultations.chat}
-            </LinkButton>
-          )
-        }
       />
       {c.isEmergency && <EmergencyNotice />}
-      <ConsultationRoute kind={c.kind} status={c.status} signal={!sessionLive} />
+      <PatientNextStep c={c} step={step} canAttach={canAttach} onChange={refresh} />
+      <ConsultationRoute kind={c.kind} status={c.status} />
 
       <div className="split">
         <div className="stack">
-          <Facts
-            items={[
-              ...(c.scheduledAt ? [{ label: t.consultations.sessionAt, value: dateTime(c.scheduledAt) }] : []),
-              ...(c.doctorName ? [{ label: t.consultations.doctor, value: <bdi>{c.doctorName}</bdi> }] : []),
-            ]}
-          />
-          <Section title={t.consultations.symptoms}>
-            <p dir="auto" className="prewrap">
-              {c.symptoms}
-            </p>
+          <Section title={t.journey.conversation}>
+            <CaseThread
+              author={t.journey.you}
+              createdAt={c.createdAt}
+              symptoms={c.symptoms}
+              answers={c.answers}
+              summary={c.summary}
+              summaryBy={c.doctorName}
+              pending={c.kind === "Question" ? t.consultations.noAnswers : undefined}
+            />
           </Section>
-          {c.summary && (
-            <Section title={t.consultations.summary}>
-              <p dir="auto" className="prewrap">
-                {c.summary}
-              </p>
-            </Section>
-          )}
-          {!isSession && (
-            <Section title={t.consultations.answers}>
-              <Answers answers={c.answers} />
-            </Section>
-          )}
           <Section title={t.consultations.attachments}>
             <AttachmentList attachments={c.attachments} />
-            {!finished && c.attachments.length < 5 && <AttachmentUpload id={c.id} />}
+            {/* While waiting, uploading is the next step and lives in that panel. */}
+            {canAttach && step !== "waiting" && <AttachmentUpload id={c.id} />}
+            {c.attachments.length === 0 && !canAttach && <p className="meta">{t.common.none}</p>}
           </Section>
         </div>
 
         <aside className="panel stack">
+          <Facts
+            items={[
+              ...(c.scheduledAt ? [{ label: t.consultations.sessionAt, value: dateTime(c.scheduledAt) }] : []),
+              ...(c.doctorName ? [{ label: t.consultations.doctor, value: <bdi>{c.doctorName}</bdi> }] : []),
+              { label: t.consultations.specialty, value: specialty(c.specialty) },
+            ]}
+          />
           {!finished && (
             <Check
               label={t.consultations.share}
@@ -301,39 +307,169 @@ function ConsultationDetail({ c }: { c: ConsultationDto }) {
               onChange={(e) => share.mutate(e.target.checked)}
             />
           )}
-          {!isSession && (c.status === "Open" || c.status === "Answered") && (
-            <ConfirmButton
-              variant="quiet"
-              label={t.consultations.close}
-              question={t.consultations.closeConfirm}
-              busy={close.isPending}
-              onConfirm={() => close.mutateAsync().catch(() => undefined)}
-            />
-          )}
-          {sessionLive && (
-            <ConfirmButton
-              variant="quiet"
-              label={t.consultations.cancelSession}
-              question={t.consultations.cancelConfirm}
-              busy={cancel.isPending}
-              onConfirm={() => cancel.mutateAsync().catch(() => undefined)}
-            />
-          )}
-          {isSession && !sessionLive && c.threadId && (
-            <LinkButton to={`/chat/${c.threadId}`} variant="quiet">
-              {t.consultations.chat}
-            </LinkButton>
-          )}
-          {canRate && <RateDoctor id={c.id} />}
-          {c.doctorId && (
-            <Link to={`/doctors/${encodeURIComponent(c.doctorId)}`} className="meta">
-              {t.consultations.doctorProfile}
-            </Link>
-          )}
+          {c.doctorId && <Link to={`/doctors/${encodeURIComponent(c.doctorId)}`}>{t.consultations.doctorProfile}</Link>}
         </aside>
       </div>
     </>
   );
+}
+
+/** The panel at the top of a consultation: what the patient can do now, from patientStep(). */
+function PatientNextStep({
+  c,
+  step,
+  canAttach,
+  onChange,
+}: {
+  c: ConsultationDto;
+  step: PatientStep;
+  canAttach: boolean;
+  onChange: () => void;
+}) {
+  const { t, dateTime, ago, specialty } = useI18n();
+  const errorToast = useErrorToast();
+  const close = useMutation({
+    mutationFn: () => consultationsApi.close(c.id),
+    onSuccess: onChange,
+    onError: errorToast,
+  });
+  const cancel = useMutation({
+    mutationFn: () => consultationsApi.cancelSession(c.id),
+    onSuccess: onChange,
+    onError: errorToast,
+  });
+  const doctor = c.doctorName ?? t.consultations.doctor;
+  const when = c.scheduledAt ? t.journey.when(dateTime(c.scheduledAt), ago(c.scheduledAt)) : undefined;
+  const doctorPage = c.doctorId ? `/doctors/${encodeURIComponent(c.doctorId)}` : null;
+  const chat = c.threadId ? `/chat/${c.threadId}` : null;
+  const rate = c.doctorId ? <RateDoctor id={c.id} /> : null;
+
+  switch (step) {
+    case "waiting":
+      return (
+        <NextStep
+          title={t.journey.waitingTitle(specialty(c.specialty))}
+          actions={canAttach && <AttachmentUpload id={c.id} />}
+        >
+          <p>{t.journey.waitingBody}</p>
+        </NextStep>
+      );
+    case "answered":
+      return (
+        <NextStep
+          title={t.journey.answeredTitle(doctor)}
+          actions={
+            <>
+              <ConfirmButton
+                variant="primary"
+                label={t.journey.closeResolved}
+                question={t.consultations.closeConfirm}
+                busy={close.isPending}
+                onConfirm={() => close.mutateAsync().catch(() => undefined)}
+              />
+              {doctorPage && <LinkButton to={doctorPage}>{t.journey.bookSameDoctor}</LinkButton>}
+            </>
+          }
+        >
+          <p>{t.journey.answeredBody}</p>
+          {rate}
+        </NextStep>
+      );
+    case "closed":
+      return (
+        <NextStep
+          title={t.journey.closedTitle}
+          actions={
+            <>
+              <LinkButton to="/care" variant="primary">
+                {t.journey.startOver}
+              </LinkButton>
+              {doctorPage && <LinkButton to={doctorPage}>{t.journey.bookSameDoctor}</LinkButton>}
+            </>
+          }
+        >
+          <p>{t.journey.closedBody}</p>
+          {rate}
+        </NextStep>
+      );
+    case "upcoming":
+      return (
+        <NextStep
+          title={t.journey.upcomingTitle(doctor)}
+          when={when}
+          actions={
+            <>
+              {chat && (
+                <LinkButton to={chat} variant="primary">
+                  {t.consultations.chat}
+                </LinkButton>
+              )}
+              <ConfirmButton
+                variant="quiet"
+                label={t.consultations.cancelSession}
+                question={t.consultations.cancelConfirm}
+                busy={cancel.isPending}
+                onConfirm={() => cancel.mutateAsync().catch(() => undefined)}
+              />
+            </>
+          }
+        >
+          <p>{t.journey.upcomingBody}</p>
+        </NextStep>
+      );
+    case "inSession":
+      return (
+        <NextStep
+          title={t.journey.inSessionTitle}
+          when={when}
+          actions={
+            chat && (
+              <LinkButton to={chat} variant="primary">
+                {t.consultations.chat}
+              </LinkButton>
+            )
+          }
+        >
+          <p>{t.journey.inSessionBody}</p>
+        </NextStep>
+      );
+    case "completed":
+      return (
+        <NextStep
+          title={t.journey.completedTitle}
+          actions={
+            <>
+              {doctorPage && (
+                <LinkButton to={doctorPage} variant="primary">
+                  {t.journey.bookSameDoctor}
+                </LinkButton>
+              )}
+              {chat && (
+                <LinkButton to={chat} variant="quiet">
+                  {t.consultations.chat}
+                </LinkButton>
+              )}
+            </>
+          }
+        >
+          <p>{t.journey.completedBody}</p>
+          {rate}
+        </NextStep>
+      );
+    case "cancelled":
+      return (
+        <NextStep
+          title={t.journey.cancelledTitle}
+          actions={
+            <LinkButton to={`/slots?specialty=${encodeURIComponent(c.specialty)}`} variant="primary">
+              {t.journey.bookAnother}
+            </LinkButton>
+          }
+        >
+          <p>{t.journey.cancelledBody}</p>
+        </NextStep>
+      );
+  }
 }
 
 function AttachmentUpload({ id }: { id: number }) {

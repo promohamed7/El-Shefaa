@@ -458,6 +458,100 @@ export const ar = {
     alreadyRated: "قيّمت الاستشارة دي قبل كده.",
   },
 
+  journey: {
+    // Patient: one next step per state of a consultation.
+    waitingTitle: (specialty: string) => `سؤالك مستني دكتور ${specialty}`,
+    waitingBody:
+      "الدكاترة بيردوا بالترتيب، والحالات العاجلة الأول. لحد ما حد يرد، ارفع صور التحاليل أو الروشتات وشارك ملفك الصحي عشان الرد يطلع أدق.",
+    answeredTitle: (doctor: string) => `${doctor} رد على سؤالك`,
+    answeredBody: "اقرا الرد تحت. لو مشكلتك اتحلت اقفل السؤال وقيّم الدكتور، ولو محتاج تتكلم معاه بنفسك احجز جلسة معاه.",
+    closeResolved: "اتحلت، اقفل السؤال",
+    bookSameDoctor: "احجز جلسة مع الدكتور ده",
+    closedTitle: "السؤال اتقفل",
+    closedBody: "لو الأعراض رجعت أو ظهر جديد، ابدأ من الأول ونوجهك للتخصص الصح.",
+    upcomingTitle: (doctor: string) => `جلستك مع ${doctor}`,
+    when: (date: string, relative: string) => `${date} (${relative})`,
+    upcomingBody:
+      "الشات مفتوح من دلوقتي، تقدر تكتب للدكتور قبل الميعاد. لو مش هتقدر تحضر الغي بدري عشان الميعاد يرجع لحد تاني.",
+    inSessionTitle: "الجلسة شغالة دلوقتي",
+    inSessionBody: "ادخل الشات مع الدكتور. الإلغاء مبقاش متاح بعد ما الجلسة بدأت.",
+    completedTitle: "الجلسة خلصت",
+    completedBody: "ملخص الدكتور تحت. قيّم الجلسة، ولو محتاج متابعة احجز معاه تاني.",
+    cancelledTitle: "الجلسة اتلغت",
+    cancelledBody: "تقدر تحجز ميعاد تاني في نفس التخصص.",
+    bookAnother: "احجز ميعاد تاني",
+    startOver: "ابدأ من الأول",
+    you: "انت",
+    conversation: "الحالة والردود",
+    groups: { yourMove: "مستنية منك", waiting: "مستنية دكتور", done: "خلصت" },
+    nowTitle: "استشاراتك الحالية",
+    allConsultations: (count: number) => `كل استشاراتك (${n(count)})`,
+    draftNote: "كتبنالك الأعراض من الأسئلة اللي جاوبتها. عدّل فيها براحتك.",
+
+    // Triage: which way to go, and why.
+    decisionTitle: "تكمل إزاي؟",
+    recommended: "ننصحك بده",
+    routes: {
+      question: {
+        title: "اسأل سؤال مكتوب",
+        body: (specialty: string) =>
+          `مجاني. دكتور ${specialty} هيرد عليك كتابة، وتقدر ترفع صور وتحاليل. الأسئلة بتترد بالترتيب والعاجل الأول.`,
+        action: "اكتب السؤال",
+      },
+      session: {
+        title: "احجز جلسة أونلاين",
+        body: (when: string, doctor: string) => `أقرب ميعاد ${when} مع ${doctor}. بتتكلم مع الدكتور شات في الميعاد.`,
+        none: "مفيش مواعيد متاحة في التخصص ده دلوقتي.",
+        action: "اختار ميعاد",
+      },
+      inPerson: {
+        title: "روح لدكتور النهارده",
+        body: "حالتك محتاجة كشف النهارده، ومفيش جلسة أونلاين قريبة كفاية. لو الأعراض زادت كلّم الإسعاف على 123.",
+      },
+    },
+    why: {
+      question: "الأعراض مش مستعجلة، فسؤال مكتوب كفاية.",
+      session: "حالتك محتاجة كلام مباشر مع دكتور، وفيه ميعاد قريب.",
+      inPerson: "حالتك محتاجة دكتور النهارده.",
+    },
+
+    // Doctor: the clinic's next step and the flow through the queue.
+    sessionTitle: (patient: string) => `جلستك مع ${patient}`,
+    sessionBody: "افتح الشات في الميعاد. لما تخلص اكتب ملخص للمريض عشان الجلسة تتقفل ويوصله.",
+    laterSessionTitle: (patient: string) => `جلستك الجاية مع ${patient}`,
+    questionTitle: "السؤال اللي عليه الدور",
+    questionBody: (sent: string) => `اتبعت ${sent}.`,
+    idleTitle: "مفيش حد مستنيك دلوقتي",
+    idleBody: "ضيف مواعيد عشان المرضى يقدروا يحجزوا جلسات معاك.",
+    openQuestion: "افتح السؤال",
+    openSession: "افتح الجلسة",
+    sent: (ago: string) => `اتبعت ${ago}`,
+    nextUp: "الدور عليه",
+    queueOrder: "الحالات العاجلة الأول، وبعدين اللي مستني من بدري.",
+    moreWaiting: (count: number) =>
+      count === 0
+        ? "مفيش أسئلة تانية مستنية في تخصصك دلوقتي."
+        : `فيه ${n(count)} ${count === 1 ? "سؤال تاني مستني" : "أسئلة تانية مستنية"} في تخصصك.`,
+    answerSentTitle: "الرد وصل للمريض",
+    nextQuestion: "السؤال اللي بعده",
+    backToQueue: "ارجع للأسئلة",
+    answerTitle: "ردك",
+    followUpTitle: "ضيف متابعة",
+    followUpHint: "تقدر تضيف متابعة لحد ما المريض يقفل السؤال.",
+    patientCase: "حالة المريض",
+    doctorGroups: { sessions: "جلسات جاية", followUps: "أسئلة رديت عليها", done: "خلصت" },
+
+    // Doctor slots.
+    repeat: "يتكرر",
+    repeatOnce: "مرة واحدة",
+    repeatWeeks: (w: number) => `كل أسبوع لمدة ${n(w)} أسابيع`,
+    created: (count: number) => (count === 1 ? "الميعاد اتضاف." : `اتضاف ${n(count)} مواعيد.`),
+    pastError: "اختار ميعاد جاي، مش ميعاد فات.",
+    today: "النهارده",
+    tomorrow: "بكرة",
+    freeCount: (free: number, booked: number) => `${n(free)} فاضي، ${n(booked)} محجوز`,
+  },
+
   doctors: {
     title: "الدكاترة",
     lead: "دكاترة متوثقين بيردوا على الأسئلة وبيعملوا جلسات أونلاين.",

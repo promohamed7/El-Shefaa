@@ -19,6 +19,8 @@ interface I18n {
   date: (iso: string | null | undefined) => string;
   /** 25/11, 14:30 in the user's time zone */
   dateTime: (iso: string | null | undefined) => string;
+  /** 14:30 (or 2:30 PM) in the user's time zone */
+  time: (iso: string) => string;
   /** "3 hours ago" */
   ago: (iso: string) => string;
   specialty: (name: string | null | undefined) => string;
@@ -51,6 +53,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const value = useMemo<I18n>(() => {
     const locale = LOCALES[lang];
     const dateFmt = new Intl.DateTimeFormat(locale, { day: "numeric", month: "numeric", year: "numeric" });
+    const timeFmt = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" });
     const dateTimeFmt = new Intl.DateTimeFormat(locale, {
       day: "numeric",
       month: "short",
@@ -66,6 +69,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       setLang,
       date: (iso) => (iso ? dateFmt.format(parse(iso)) : ""),
       dateTime: (iso) => (iso ? dateTimeFmt.format(parse(iso)) : ""),
+      time: (iso) => timeFmt.format(parse(iso)),
       ago: (iso) => {
         const seconds = (parse(iso).getTime() - Date.now()) / 1000;
         const abs = Math.abs(seconds);

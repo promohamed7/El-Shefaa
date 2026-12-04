@@ -5,12 +5,13 @@ import { ApiError } from "@/api/client";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Button } from "./controls";
 
-export type Tone = "default" | "alert" | "quiet";
+export type Tone = "default" | "signal" | "alert" | "quiet";
 
-/** A status is always a word; the tone only supports it. Lime is kept for the one action or code that matters on a
- *  page, so no status chip is lime: a list of "available" donations would otherwise turn the whole page green. */
+/** A status is always a word; the tone only supports it. "signal" (lime) means the item waits on the person looking
+ *  at it (a doctor's reply to read, a question to answer); "alert" is a problem; "quiet" is finished. */
 export function Chip({ tone = "default", children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`chip${tone === "default" ? "" : " chip--" + tone}`}>{children}</span>;
+  const modifier = tone === "default" ? "" : tone === "signal" ? " chip--new" : ` chip--${tone}`;
+  return <span className={`chip${modifier}`}>{children}</span>;
 }
 
 export function Notice({

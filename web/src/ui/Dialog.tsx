@@ -53,7 +53,7 @@ export function ConfirmButton({
   confirmLabel?: string;
   onConfirm: () => Promise<unknown> | void;
   busy?: boolean;
-  variant?: "default" | "quiet" | "danger";
+  variant?: "default" | "primary" | "quiet" | "danger";
   icon?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -68,7 +68,7 @@ export function ConfirmButton({
         <div className="row row--end">
           <Button onClick={() => setOpen(false)}>{t.common.cancel}</Button>
           <Button
-            variant="danger"
+            variant={variant === "primary" ? "primary" : "danger"}
             busy={busy}
             onClick={async () => {
               await onConfirm();
