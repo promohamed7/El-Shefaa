@@ -9,10 +9,40 @@ namespace Shefaa.API.Controllers;
 /// <summary>Registration, email confirmation, sign-in, token refresh and password recovery (BE1-06).</summary>
 [ApiController]
 [Route("api/auth")]
-public class AuthController(IAuthService auth, IConfiguration configuration) : ApiControllerBase
+public class AuthController(IAuthService auth, IConfiguration configuration, IWebHostEnvironment env)
+    : ApiControllerBase
 {
     private string BaseUrl =>
         configuration["App:BaseUrl"] ?? throw new InvalidOperationException("App:BaseUrl is not configured.");
+
+    /// <summary>
+    /// Email sign-up needs a confirmation email, so outside development it is open only when SendGrid is set up.
+    /// Existing email accounts can always sign in.
+    /// </summary>
+    private bool EmailSignUp =>
+        env.IsDevelopment() || !string.IsNullOrWhiteSpace(configuration["SendGrid:ApiKey"]);
+
+    /// <summary>How people can sign in here: the Google client id (null when Google is off) and whether email sign-up is open.</summary>
+    [HttpGet("providers")]
+    public ActionResult<AuthProvidersDto> Providers()
+    {
+        var google = configuration["Google:ClientId"];
+        return Ok(new AuthProvidersDto(string.IsNullOrWhiteSpace(google) ? null : google, EmailSignUp));
+    }
+
+    /// <summary>Signs in with the ID token from Google's button, creating the account the first time.</summary>
+    [HttpPost("google")]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<AuthResult>> Google(
+        [FromBody] GoogleLoginRequest request,
+        [FromServices] IValidator<GoogleLoginRequest> validator,
+        CancellationToken ct)
+    {
+        var check = await validator.ValidateAsync(request, ct);
+        if (!check.IsValid) return ValidationFailed(check);
+
+        return Ok(await auth.GoogleLoginAsync(request, ct));
+    }
 
     /// <summary>Creates a DonorSeeker account and sends a confirmation email.</summary>
     [HttpPost("register")]
@@ -21,6 +51,14 @@ public class AuthController(IAuthService auth, IConfiguration configuration) : A
         [FromServices] IValidator<RegisterRequest> validator,
         CancellationToken ct)
     {
+        if (!EmailSignUp)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Forbidden",
+                detail: "Sign-up by email is closed here. Continue with Google.");
+        }
+
         var check = await validator.ValidateAsync(request, ct);
         if (!check.IsValid) return ValidationFailed(check);
 

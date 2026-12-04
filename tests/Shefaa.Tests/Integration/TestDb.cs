@@ -34,7 +34,7 @@ internal sealed class TestDbContext(DbContextOptions<ShefaaDbContext> options) :
         // SQLite's LIKE has no [0-9] character classes, so the handover-code check cannot run here.
         b.Entity<DonationListing>().Metadata.RemoveCheckConstraint("CK_DonationListings_HandoverCode");
 
-        // SQLite stores decimal as TEXT, so "75.00" BETWEEN 0 AND 100 compares as text and fails. SQL Server is fine.
+        // SQLite stores decimal as TEXT, so "75.00" BETWEEN 0 AND 100 compares as text and fails. PostgreSQL is fine.
         b.Entity<ApplicationUser>().Metadata.RemoveCheckConstraint("CK_AspNetUsers_TrustScore");
     }
 }

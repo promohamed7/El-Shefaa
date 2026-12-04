@@ -7,6 +7,12 @@ public record RegisterRequest(string Email, string Password, string FullName);
 
 public record LoginRequest(string Email, string Password);
 
+/// <summary>The ID token from Google's sign-in button.</summary>
+public record GoogleLoginRequest(string IdToken);
+
+/// <summary>How people can sign in: Google (with the client id the button needs) and/or email and password.</summary>
+public record AuthProvidersDto(string? GoogleClientId, bool EmailSignUp);
+
 public record RefreshRequest(string UserId, string RefreshToken);
 
 public record ConfirmEmailRequest(string UserId, string Token);

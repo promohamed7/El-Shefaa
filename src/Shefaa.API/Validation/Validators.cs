@@ -37,6 +37,14 @@ public class LoginRequestValidator : AbstractValidator<LoginRequest>
     }
 }
 
+public class GoogleLoginRequestValidator : AbstractValidator<GoogleLoginRequest>
+{
+    public GoogleLoginRequestValidator()
+    {
+        RuleFor(x => x.IdToken).NotEmpty().MaximumLength(4096);
+    }
+}
+
 public class RefreshRequestValidator : AbstractValidator<RefreshRequest>
 {
     public RefreshRequestValidator()
