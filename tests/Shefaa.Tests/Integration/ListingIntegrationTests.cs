@@ -280,6 +280,21 @@ public class ListingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task Search_GivesTheArea_NotTheExactPoint()
+    {
+        var listing = await _t.AddListingAsync("donor", "Panadol");
+        listing.LocationLat = 31.21567;
+        listing.LocationLng = 29.94421;
+        await _t.Db.SaveChangesAsync();
+
+        var found = Assert.Single(await _t.Listings().SearchAsync(Search()));
+        var one = await _t.Listings().GetPublicAsync(listing.Id, null, null);
+
+        Assert.Equal((31.22, 29.94), (found.AreaLat, found.AreaLng));
+        Assert.Equal((31.22, 29.94), (one.AreaLat, one.AreaLng));
+    }
+
+    [Fact]
     public async Task Search_SortsByDistance_AndFiltersByRadius()
     {
         await _t.AddListingAsync("donor", "Panadol");

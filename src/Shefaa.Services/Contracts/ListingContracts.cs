@@ -61,7 +61,7 @@ public record DonorImpactDto(int Completed, int Active, int Total);
 /// <summary>An uploaded image handed from the API to the service.</summary>
 public record ImageUpload(Stream Content, string ContentType, long Length);
 
-/// <summary>A listing as other users see it: district only, never the exact address or coordinates (FR-014).</summary>
+/// <summary>A listing as other users see it: district and an area rounded to about 1 km, never the exact address or coordinates (FR-014).</summary>
 public record PublicListingDto(
     int Id,
     ListingType ListingType,
@@ -77,7 +77,9 @@ public record PublicListingDto(
     bool IsPharmacyVerified,
     DateTime CreatedAt,
     double? DistanceKm,
-    IReadOnlyList<string> ImageUrls);
+    IReadOnlyList<string> ImageUrls,
+    double AreaLat,
+    double AreaLng);
 
 
 /// <summary>How search results are ordered (BE2-06).</summary>

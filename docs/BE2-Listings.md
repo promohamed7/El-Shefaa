@@ -100,3 +100,5 @@ Use `HandoverStrategyFactory.For(method).LocationForSeeker(listing, partner)`.
 
 ## Equipment listings (BE2-11)
 Equipment listings use the same endpoints as medicine (`listingType: "Equipment"`, `equipmentTypeId`, no expiry date, no medicine rules). Search matches the equipment name, and `listingType=Equipment` and `equipmentTypeId=` narrow it down. Equipment listings do not need two photos (that rule is for medicine only). Types come from `GET /api/catalog/equipment-types`.
+## Area on the map (BE2-17)
+Public listings (`GET /api/listings` and `GET /api/listings/{id}`) carry `areaLat` and `areaLng`: the listing's point rounded to two decimals, a cell of about 1 km. The web app places listings on a map with it (US-005). The exact point and address are still shown only to the seeker whose request the donor accepted (FR-014, US-004).
