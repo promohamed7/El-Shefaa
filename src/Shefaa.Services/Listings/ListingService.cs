@@ -71,6 +71,12 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafet
     private const int MaxPageSize = 50;
     private const int MaxDistanceCandidates = 1000;
 
+    /// <summary>
+    /// Public listings carry the area, not the address (US-004): coordinates rounded to two decimals, a cell of about
+    /// one kilometre, enough to place the listing on a map (US-005) and too coarse to find a door.
+    /// </summary>
+    private const int AreaDecimals = 2;
+
     private static readonly Expression<Func<DonationListing, PublicListingDto>> ToPublic = l => new PublicListingDto(
         l.Id,
         l.ListingType,
@@ -86,7 +92,9 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafet
         l.IsPharmacyVerified,
         l.CreatedAt,
         (double?)null,
-        l.Images.Select(i => i.FileUrl).ToList());
+        l.Images.Select(i => i.FileUrl).ToList(),
+        Math.Round(l.LocationLat, AreaDecimals),
+        Math.Round(l.LocationLng, AreaDecimals));
 
     /// <inheritdoc />
     public async Task<ListingDto> CreateAsync(string donorId, CreateListingRequest request, CancellationToken ct = default)
@@ -277,7 +285,9 @@ public class ListingService(IUnitOfWork uow, IFileStorage storage, IListingSafet
             listing.IsPharmacyVerified,
             listing.CreatedAt,
             distance,
-            listing.Images.Select(i => i.FileUrl).ToList());
+            listing.Images.Select(i => i.FileUrl).ToList(),
+            Math.Round(listing.LocationLat, AreaDecimals),
+            Math.Round(listing.LocationLng, AreaDecimals));
     }
     /// <inheritdoc />
     public async Task<IReadOnlyList<PublicListingDto>> SearchAsync(SearchListingsRequest request, CancellationToken ct = default)

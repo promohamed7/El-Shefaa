@@ -67,7 +67,7 @@ Extra endpoints: `PUT /api/listings/{id}/pause` and `PUT /api/listings/{id}/resu
 
 ## Location and handover (BE2-05)
 - Coordinates stay as `LocationLat`/`LocationLng` (doubles), like BE1. `GeoMath` (`Shefaa.Services/Listings/Geo`) gives the Haversine distance and a bounding box that search (BE2-06) uses to narrow the SQL query first.
-- Other users see `PublicListingDto`: district and governorate, never the exact address, coordinates or donor id (FR-014). Pass `lat` and `lng` to get `distanceKm`. Only listings visible in search are returned; the rest are 404.
+- Other users see `PublicListingDto`: district, governorate and an area rounded to about 1 km, never the exact address, exact point or donor id (FR-014). Pass `lat` and `lng` to get `distanceKm`. Only listings visible in search are returned; the rest are 404.
 - Endpoint: `GET /api/listings/{id}?lat=&lng=`. The donor's own full view stays `GET /api/listings/mine/{id}`.
 
 Handover strategies (`Shefaa.Services/Listings/Handover`, Strategy pattern) say what the seeker may see after the donor accepts (used by BE2-09). The mapping below is our assumption; confirm with the team.
@@ -100,3 +100,5 @@ Use `HandoverStrategyFactory.For(method).LocationForSeeker(listing, partner)`.
 
 ## Equipment listings (BE2-11)
 Equipment listings use the same endpoints as medicine (`listingType: "Equipment"`, `equipmentTypeId`, no expiry date, no medicine rules). Search matches the equipment name, and `listingType=Equipment` and `equipmentTypeId=` narrow it down. Equipment listings do not need two photos (that rule is for medicine only). Types come from `GET /api/catalog/equipment-types`.
+## Area on the map (BE2-17)
+Public listings (`GET /api/listings` and `GET /api/listings/{id}`) carry `areaLat` and `areaLng`: the listing's point rounded to two decimals, a cell of about 1 km. The web app places listings on a map with it (US-005). The exact point and address are still shown only to the seeker whose request the donor accepted (FR-014, US-004).
