@@ -18,6 +18,10 @@ export function useAuth() {
     setSession(sessionFrom(await authApi.login({ email, password })));
   }, []);
 
+  const signInWithGoogle = useCallback(async (idToken: string) => {
+    setSession(sessionFrom(await authApi.google(idToken)));
+  }, []);
+
   const signOut = useCallback(() => {
     setSession(null);
     queryClient.clear(); // nothing of the previous user stays in the cache
@@ -25,5 +29,5 @@ export function useAuth() {
 
   const hasRole = useCallback((role: Role) => session?.roles.includes(role) ?? false, [session]);
 
-  return { session, signIn, signOut, hasRole, refreshRoles: refreshSession };
+  return { session, signIn, signInWithGoogle, signOut, hasRole, refreshRoles: refreshSession };
 }

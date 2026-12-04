@@ -18,6 +18,12 @@ public interface IAuthService
 
     Task<AuthResult> LoginAsync(LoginRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Signs in with Google. The first time it creates the account (or links an existing one with the same email);
+    /// Google has already checked the email, so no confirmation email is needed.
+    /// </summary>
+    Task<AuthResult> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default);
+
     Task<AuthResult> RefreshAsync(RefreshRequest request, CancellationToken ct = default);
 
     Task ForgotPasswordAsync(ForgotPasswordRequest request, string baseUrl, CancellationToken ct = default);
@@ -30,9 +36,11 @@ public class AuthService(
     UserManager<ApplicationUser> users,
     ITokenService tokens,
     IEmailSender mailer,
-    IOptions<JwtOptions> options) : IAuthService
+    IOptions<JwtOptions> options,
+    IGoogleTokenValidator google) : IAuthService
 {
     private const string LoginProvider = "Shefaa";
+    private const string GoogleProvider = "Google";
     private const string RefreshTokenName = "RefreshToken";
 
     private readonly JwtOptions _jwt = options.Value;
@@ -106,6 +114,58 @@ public class AuthService(
 
         await users.ResetAccessFailedCountAsync(user);
         return await IssueTokensAsync(user);
+    }
+
+    /// <inheritdoc />
+    public async Task<AuthResult> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default)
+    {
+        var identity = await google.ValidateAsync(request.IdToken, ct);
+        if (!identity.EmailVerified || string.IsNullOrWhiteSpace(identity.Email))
+        {
+            throw new ForbiddenException("This Google account has no confirmed email.");
+        }
+
+        var user = await users.FindByLoginAsync(GoogleProvider, identity.Subject);
+        if (user is null)
+        {
+            // Same email as an existing account: Google proves the person owns it, so the two are joined.
+            user = await users.FindByEmailAsync(identity.Email);
+            if (user is null)
+            {
+                user = new ApplicationUser
+                {
+                    UserName = identity.Email,
+                    Email = identity.Email,
+                    EmailConfirmed = true,
+                    FullName = InputSanitizer.Clean(
+                        string.IsNullOrWhiteSpace(identity.Name) ? identity.Email.Split('@')[0] : identity.Name),
+                };
+                Check(await users.CreateAsync(user));
+                Check(await users.AddToRoleAsync(user, Roles.DonorSeeker));
+            }
+            else if (!user.EmailConfirmed)
+            {
+                user.EmailConfirmed = true;
+                Check(await users.UpdateAsync(user));
+            }
+
+            Check(await users.AddLoginAsync(user, new UserLoginInfo(GoogleProvider, identity.Subject, "Google")));
+        }
+
+        if (user.AccountStatus is AccountStatus.Suspended or AccountStatus.Blocked)
+        {
+            throw new ForbiddenException("This account cannot sign in.");
+        }
+
+        return await IssueTokensAsync(user);
+    }
+
+    private static void Check(IdentityResult result)
+    {
+        if (!result.Succeeded)
+        {
+            throw new BusinessRuleException(string.Join(" ", result.Errors.Select(e => e.Description)));
+        }
     }
 
     /// <inheritdoc />

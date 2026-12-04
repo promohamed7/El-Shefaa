@@ -9,6 +9,7 @@ import { useAuth } from "@/auth/useSession";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Button, Field, Input, LinkButton } from "@/ui/controls";
 import { ErrorNotice, Notice, fieldError } from "@/ui/feedback";
+import { GoogleButton, useAuthProviders } from "./GoogleSignIn";
 
 function AuthCard({
   title,
@@ -33,6 +34,43 @@ function AuthCard({
   );
 }
 
+/**
+ * Google first when it is set up, then (when shown) the email form under a quiet divider. Signing in with Google
+ * creates the account the first time, so the same button serves sign-in and sign-up.
+ */
+function GoogleFirst({ next, children }: { next: string; children?: ReactNode }) {
+  const { t } = useI18n();
+  const { signInWithGoogle } = useAuth();
+  const navigate = useNavigate();
+  const providers = useAuthProviders();
+  const google = useMutation({
+    mutationFn: signInWithGoogle,
+    onSuccess: () => navigate(next, { replace: true }),
+  });
+  const clientId = providers.data?.googleClientId;
+  if (!clientId) return <>{children}</>;
+  return (
+    <>
+      <div className="stack">
+        {google.error && <ErrorNotice error={google.error} />}
+        {google.isPending ? (
+          <p className="hint" role="status">
+            {t.auth.googleSigningIn}
+          </p>
+        ) : (
+          <GoogleButton clientId={clientId} onToken={(token) => google.mutate(token)} />
+        )}
+      </div>
+      {children && (
+        <>
+          <p className="auth__or">{t.auth.orEmail}</p>
+          {children}
+        </>
+      )}
+    </>
+  );
+}
+
 /** Only same-app paths are accepted as a return address. */
 function safeNext(next: string | null): string {
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/home";
@@ -47,10 +85,11 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const login = useMutation({
     mutationFn: () => signIn(email.trim(), password),
-    onSuccess: () => navigate(safeNext(params.get("next")), { replace: true }),
+    onSuccess: () => navigate(next, { replace: true }),
   });
 
-  if (session && !login.isPending) return <Navigate to={safeNext(params.get("next"))} replace />;
+  const next = safeNext(params.get("next"));
+  if (session && !login.isPending) return <Navigate to={next} replace />;
 
   // 401: wrong email or password. 403: email not confirmed, account locked, or account suspended (AuthService.LoginAsync).
   const error = login.error;
@@ -93,32 +132,34 @@ export function LoginPage() {
         </>
       }
     >
-      <form className="stack" onSubmit={submit} noValidate>
-        {message}
-        <Field label={t.auth.email} error={fieldError(error, "email")}>
-          <Input
-            type="email"
-            autoComplete="email"
-            dir="ltr"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </Field>
-        <Field label={t.auth.password} error={fieldError(error, "password")}>
-          <Input
-            type="password"
-            autoComplete="current-password"
-            dir="ltr"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </Field>
-        <Button type="submit" variant="primary" busy={login.isPending}>
-          {t.auth.signIn}
-        </Button>
-      </form>
+      <GoogleFirst next={next}>
+        <form className="stack" onSubmit={submit} noValidate>
+          {message}
+          <Field label={t.auth.email} error={fieldError(error, "email")}>
+            <Input
+              type="email"
+              autoComplete="email"
+              dir="ltr"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          <Field label={t.auth.password} error={fieldError(error, "password")}>
+            <Input
+              type="password"
+              autoComplete="current-password"
+              dir="ltr"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <Button type="submit" variant="primary" busy={login.isPending}>
+            {t.auth.signIn}
+          </Button>
+        </form>
+      </GoogleFirst>
     </AuthCard>
   );
 }
@@ -128,6 +169,7 @@ export function RegisterPage() {
   const { session } = useAuth();
   const [form, setForm] = useState({ fullName: "", email: "", password: "" });
   const register = useMutation({ mutationFn: () => authApi.register({ ...form, email: form.email.trim() }) });
+  const providers = useAuthProviders();
 
   if (session) return <Navigate to="/home" replace />;
 
@@ -154,35 +196,40 @@ export function RegisterPage() {
         </span>
       }
     >
-      <form
-        className="stack"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          register.mutate();
-        }}
-      >
-        {error && !hasFieldErrors && <ErrorNotice error={error} />}
-        <Field label={t.auth.fullName} error={fieldError(error, "fullName")}>
-          <Input autoComplete="name" required value={form.fullName} onChange={set("fullName")} />
-        </Field>
-        <Field label={t.auth.email} error={fieldError(error, "email")}>
-          <Input type="email" autoComplete="email" dir="ltr" required value={form.email} onChange={set("email")} />
-        </Field>
-        <Field label={t.auth.password} hint={t.auth.passwordHint} error={fieldError(error, "password")}>
-          <Input
-            type="password"
-            autoComplete="new-password"
-            dir="ltr"
-            required
-            value={form.password}
-            onChange={set("password")}
-          />
-        </Field>
-        <Button type="submit" variant="primary" busy={register.isPending}>
-          {t.auth.signUp}
-        </Button>
-      </form>
+      {providers.data && !providers.data.emailSignUp && <p className="lead">{t.auth.googleOnly}</p>}
+      <GoogleFirst next="/home">
+        {(providers.data?.emailSignUp ?? true) && (
+          <form
+            className="stack"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              register.mutate();
+            }}
+          >
+            {error && !hasFieldErrors && <ErrorNotice error={error} />}
+            <Field label={t.auth.fullName} error={fieldError(error, "fullName")}>
+              <Input autoComplete="name" required value={form.fullName} onChange={set("fullName")} />
+            </Field>
+            <Field label={t.auth.email} error={fieldError(error, "email")}>
+              <Input type="email" autoComplete="email" dir="ltr" required value={form.email} onChange={set("email")} />
+            </Field>
+            <Field label={t.auth.password} hint={t.auth.passwordHint} error={fieldError(error, "password")}>
+              <Input
+                type="password"
+                autoComplete="new-password"
+                dir="ltr"
+                required
+                value={form.password}
+                onChange={set("password")}
+              />
+            </Field>
+            <Button type="submit" variant="primary" busy={register.isPending}>
+              {t.auth.signUp}
+            </Button>
+          </form>
+        )}
+      </GoogleFirst>
     </AuthCard>
   );
 }

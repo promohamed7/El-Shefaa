@@ -44,6 +44,12 @@ export type NotificationType =
 export type Role = "DonorSeeker" | "Doctor" | "Partner" | "Admin";
 
 // ---- Accounts (BE1) ----
+/** How people can sign in: Google (its client id, null when off) and whether email sign-up is open. */
+export interface AuthProvidersDto {
+  googleClientId: string | null;
+  emailSignUp: boolean;
+}
+
 export interface AuthResult {
   accessToken: string;
   accessTokenExpiresAt: IsoDateTime;

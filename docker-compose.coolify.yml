@@ -13,6 +13,7 @@ services:
       Cors__AllowedOrigins__0: ${SITE_URL}
       Seed__AdminEmail: ${ADMIN_EMAIL}
       Seed__AdminPassword: ${ADMIN_PASSWORD}
+      Google__ClientId: ${GOOGLE_CLIENT_ID:-}
       Triage__ApiKey: ${TRIAGE_API_KEY:-}
       SendGrid__ApiKey: ${SENDGRID_API_KEY:-}
       SendGrid__FromEmail: ${SENDGRID_FROM_EMAIL:-}

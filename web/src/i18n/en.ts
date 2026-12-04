@@ -225,6 +225,10 @@ export const en: Dict = {
     reset: "Change password",
     resetDone: "Your password is changed. Sign in with it now.",
     sessionEnded: "Your session ended. Sign in again.",
+    orEmail: "Or with your email",
+    googleSigningIn: "Signing you in with Google…",
+    googleUnavailable: "Google sign-in didn't load. Check your connection and reload the page.",
+    googleOnly: "Sign up with your Google account. Your account is ready straight away, no confirmation email.",
   },
 
   home: {

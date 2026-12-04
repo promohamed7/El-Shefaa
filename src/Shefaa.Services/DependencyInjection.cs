@@ -41,6 +41,8 @@ public static class DependencyInjection
 
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddSingleton(configuration.GetSection("Google").Get<GoogleOptions>() ?? new GoogleOptions());
+        services.AddSingleton<IGoogleTokenValidator, GoogleTokenValidator>();
         // Email: SendGrid when SendGrid:ApiKey is set (BE3-07), otherwise log the message (development only).
         var sendGrid = configuration.GetSection("SendGrid").Get<SendGridOptions>() ?? new SendGridOptions();
         services.AddScoped<IEmailSender>(sp => string.IsNullOrWhiteSpace(sendGrid.ApiKey)

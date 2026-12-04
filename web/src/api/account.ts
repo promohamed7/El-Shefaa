@@ -3,6 +3,7 @@ import { api } from "./client";
 import type {
   AccountStatus,
   AuditLog,
+  AuthProvidersDto,
   AuthResult,
   Dependent,
   DoctorProfile,
@@ -26,6 +27,9 @@ export const authApi = {
   confirmEmail: (userId: string, token: string) =>
     api<void>("/api/auth/confirm-email", { method: "POST", body: { userId, token }, anonymous: true }),
   login: (body: LoginRequest) => api<AuthResult>("/api/auth/login", { method: "POST", body, anonymous: true }),
+  providers: () => api<AuthProvidersDto>("/api/auth/providers", { anonymous: true }),
+  google: (idToken: string) =>
+    api<AuthResult>("/api/auth/google", { method: "POST", body: { idToken }, anonymous: true }),
   forgotPassword: (email: string) =>
     api<void>("/api/auth/forgot-password", { method: "POST", body: { email }, anonymous: true }),
   resetPassword: (body: ResetPasswordRequest) =>
