@@ -54,3 +54,21 @@ Then open `http://localhost:5000/swagger`.
 `GET /api/catalog/medicines/{id}/alternatives` returns medicines with exactly the same active ingredients and the same strength for each one (FR-019), with the number of listings of each that are available now (visible in search and with two photos). Strengths are compared ignoring spaces and case ("500 mg" = "500mg"). 404 when the medicine does not exist.
 
 The allergy warning (FR-021) is not done yet: it needs BE1's `Allergies` table.
+## Catalog administration (BE2-16)
+Admins manage the catalog and the banned list (FR-046, FR-012, US-018). All routes need the `Admin` role, and every change writes an audit entry (`Catalog:*`).
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/api/admin/catalog/ingredients?query=&banned=` | Ingredients (first 200), each with `isBanned` and `medicineCount`; `banned=true` lists only the banned list |
+| POST | `/api/admin/catalog/ingredients` | Add an ingredient `{ name }` (409 if the name exists) |
+| POST | `/api/admin/catalog/ingredients/{id}/ban` | Ban it. Returns `{ activeIngredientId, cancelledListings }` (409 if already banned) |
+| DELETE | `/api/admin/catalog/ingredients/{id}/ban` | Lift the ban (404 if not banned) |
+| POST | `/api/admin/catalog/categories` | Add a category `{ name, requiresPrescription }` (409 if the name exists) |
+| PUT | `/api/admin/catalog/categories/{id}` | Rename it or change the prescription flag |
+| POST | `/api/admin/catalog/medicines` | Add a medicine `{ brandName, categoryId, isColdChain, ingredients: [{ activeIngredientId, strength }] }` |
+| PUT | `/api/admin/catalog/medicines/{id}` | Edit it; the ingredient list is replaced as sent |
+
+Rules:
+- **A ban applies to listings already out there.** Every listing of a medicine that contains the ingredient and is not Completed, Cancelled or Expired is cancelled in the same save, so a banned medicine never changes hands. New listings are refused by `BannedSubstanceRule` as before. Lifting a ban does not reopen cancelled listings.
+- A medicine has at least one ingredient, each listed once. Strengths are trimmed and should keep the "500 mg" shape so alternatives match (FR-019).
+- Nothing is deleted: medicines and categories are referenced by listings and needs, so they are edited, not removed.
