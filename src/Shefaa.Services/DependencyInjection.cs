@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<IOtpService, OtpService>();
         services.AddScoped<IImpactService, ImpactService>();
         services.AddScoped<ICatalogService, CatalogService>();
+        services.AddScoped<ICatalogAdminService, CatalogAdminService>();
         services.AddScoped<IListingService, ListingService>();
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.AddSingleton(new SafetyOptions());
