@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f2f0ea" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>وصلة</title>
+    <script>
+      // Apply the saved theme and language before first paint, so the page does not flash.
+      try {
+        var t = localStorage.getItem("wasla.theme");
+        var l = localStorage.getItem("wasla.lang");
+        if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
+        if (l === "en") { document.documentElement.lang = "en"; document.documentElement.dir = "ltr"; document.title = "Wasla"; }
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
