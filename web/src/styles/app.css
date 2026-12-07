@@ -794,6 +794,20 @@ label.btn {
   gap: var(--space-1);
   justify-items: start;
 }
+.locate > .hint:empty {
+  display: none;
+}
+.hint--ok {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--link);
+  font-weight: 600;
+}
+.hint--warn {
+  color: var(--alert);
+  max-inline-size: 48ch;
+}
 
 .picker {
   position: relative;

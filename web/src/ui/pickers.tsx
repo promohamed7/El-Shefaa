@@ -1,12 +1,12 @@
 // Domain inputs shared by several forms: governorate and location, medicine search, dependents, specialty, blood type, files.
 import { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Crosshair, Paperclip } from "@phosphor-icons/react";
+import { CheckCircle, Crosshair, Paperclip } from "@phosphor-icons/react";
 import { dependentsApi } from "@/api/account";
 import { catalogApi } from "@/api/donations";
 import { keys } from "@/api/keys";
 import type { MedicineDto } from "@/api/types";
-import { BLOOD_TYPES, GOVERNORATES, SPECIALTIES, findGovernorate } from "@/data/places";
+import { BLOOD_TYPES, GOVERNORATES, SPECIALTIES, findGovernorate, nearestGovernorate } from "@/data/places";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Button, Input, Select } from "./controls";
 
@@ -17,12 +17,14 @@ export interface Coords {
 }
 
 /** Asks the browser for the user's position once per call. */
+export type GeoState = "idle" | "locating" | "done" | "blocked" | "unavailable" | "timeout" | "unsupported";
+
 export function useGeolocation() {
-  const [state, setState] = useState<"idle" | "locating" | "denied" | "done">("idle");
+  const [state, setState] = useState<GeoState>("idle");
   const locate = () =>
     new Promise<Coords | null>((resolve) => {
-      if (!("geolocation" in navigator)) {
-        setState("denied");
+      if (!("geolocation" in navigator) || !window.isSecureContext) {
+        setState("unsupported");
         resolve(null);
         return;
       }
@@ -32,11 +34,11 @@ export function useGeolocation() {
           setState("done");
           resolve({ lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) });
         },
-        () => {
-          setState("denied");
+        (err) => {
+          setState(err.code === 1 ? "blocked" : err.code === 3 ? "timeout" : "unavailable");
           resolve(null);
         },
-        { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
+        { enableHighAccuracy: false, timeout: 15_000, maximumAge: 300_000 },
       );
     });
   return { state, locate };
@@ -76,14 +78,20 @@ export function useLocationValue(initial?: { governorate?: string; lat?: number 
   const [coords, setCoords] = useState<Coords | null>(
     initial?.lat != null && initial?.lng != null ? { lat: initial.lat, lng: initial.lng } : null,
   );
+  // A located point also fills the governorate when none is chosen yet, so the form is complete in one tap.
+  const locateTo = (c: Coords | null) => {
+    setCoords(c);
+    if (c) setGovernorate((g) => g || nearestGovernorate(c.lat, c.lng).value);
+  };
   const fallback = findGovernorate(governorate);
   const resolved: Coords | null = coords ?? (fallback ? { lat: fallback.lat, lng: fallback.lng } : null);
-  return { governorate, setGovernorate, coords, setCoords, resolved, precise: coords !== null };
+  return { governorate, setGovernorate, coords, setCoords: locateTo, resolved, precise: coords !== null };
 }
 
 export function LocateButton({ onLocated, label }: { onLocated: (c: Coords) => void; label: string }) {
   const { t } = useI18n();
   const geo = useGeolocation();
+  const error = geo.state === "idle" || geo.state === "locating" || geo.state === "done" ? null : geo.state;
   return (
     <div className="locate">
       <Button
@@ -95,9 +103,16 @@ export function LocateButton({ onLocated, label }: { onLocated: (c: Coords) => v
           if (c) onLocated(c);
         }}
       >
-        {geo.state === "locating" ? t.listings.locating : label}
+        {geo.state === "locating" ? t.listings.locating : geo.state === "done" ? t.listings.relocate : label}
       </Button>
-      {geo.state === "denied" && <span className="hint">{t.listings.locationDenied}</span>}
+      <span role="status" aria-live="polite" className={error ? "hint hint--warn" : "hint hint--ok"}>
+        {geo.state === "done" && (
+          <>
+            <CheckCircle size={16} weight="fill" aria-hidden="true" /> {t.listings.located}
+          </>
+        )}
+        {error && t.listings.geoError[error]}
+      </span>
     </div>
   );
 }
