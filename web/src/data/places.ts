@@ -47,6 +47,20 @@ for (const g of GOVERNORATES) {
 }
 
 /** The governorate for a stored value, whether it was saved in English or Arabic. */
+/** The governorate whose center is closest to a point (rough, good enough to prefill a form). */
+export function nearestGovernorate(lat: number, lng: number): Governorate {
+  let best = GOVERNORATES[0];
+  let bestD = Infinity;
+  for (const g of GOVERNORATES) {
+    const d = (g.lat - lat) ** 2 + ((g.lng - lng) * Math.cos((lat * Math.PI) / 180)) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = g;
+    }
+  }
+  return best;
+}
+
 export function findGovernorate(value: string | null | undefined): Governorate | undefined {
   if (!value) return undefined;
   return byKey.get(value.trim().toLowerCase()) ?? byKey.get(value.trim());

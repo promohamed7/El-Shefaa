@@ -282,6 +282,16 @@ export const en: Dict = {
       count === 1 ? `1 donation around ${district}` : `${count} donations around ${district}`,
     locating: "Finding your location…",
     locationDenied: "We can't get your location. Allow location in the browser, or pick a governorate.",
+    located: "Location set",
+    relocate: "Update my location",
+    geoError: {
+      blocked:
+        "Your browser is blocking location. Click the lock icon next to the address, allow Location, and try again. Or pick a governorate.",
+      unavailable:
+        "Your device couldn't find your location. Turn on location services in your device settings and try again, or pick a governorate.",
+      timeout: "Finding your location took too long. Try again, or pick a governorate.",
+      unsupported: "This browser can't share your location. Pick a governorate.",
+    },
     empty:
       "No donations match right now. Widen the search, or register that you need the medicine and we'll tell you when it's available.",
     addNeed: "Register that you need it",
