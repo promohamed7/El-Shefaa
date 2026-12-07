@@ -181,6 +181,15 @@ using (var scope = app.Services.CreateScope())
         app.Configuration["Seed:AdminPassword"]);
 
     await CatalogSeeder.SeedAsync(db); // New line (BE2 - 01)
+
+    // Demo data for presentations, once (docs/RUN-LOCAL.md). Off unless Seed:Demo is true.
+    if (app.Configuration.GetValue<bool>("Seed:Demo"))
+    {
+        await DemoSeeder.SeedAsync(
+            db,
+            scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
+            app.Configuration["Seed:DemoPassword"]);
+    }
 }
 
 // ---- Pipeline ----

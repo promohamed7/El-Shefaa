@@ -71,6 +71,7 @@ export const trustApi = {
 
 export const adminApi = {
   users: (search?: string) => api<UserSummary[]>("/api/admin/users", { query: { search } }),
+  user: (userId: string) => api<UserSummary>(`/api/admin/users/${encodeURIComponent(userId)}`),
   setStatus: (userId: string, status: AccountStatus) =>
     api<void>(`/api/admin/users/${encodeURIComponent(userId)}/status`, { method: "PUT", body: { status } }),
   pendingVerifications: () => api<VerificationDocument[]>("/api/admin/verifications/pending"),

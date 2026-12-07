@@ -14,6 +14,8 @@ services:
       Seed__AdminEmail: ${ADMIN_EMAIL}
       Seed__AdminPassword: ${ADMIN_PASSWORD}
       Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Seed__Demo: "${DEMO_DATA:-false}"
+      Seed__DemoPassword: ${DEMO_PASSWORD:-}
       Triage__ApiKey: ${TRIAGE_API_KEY:-}
       SendGrid__ApiKey: ${SENDGRID_API_KEY:-}
       SendGrid__FromEmail: ${SENDGRID_FROM_EMAIL:-}

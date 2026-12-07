@@ -26,6 +26,11 @@ public class AdminController(
     public async Task<ActionResult<IReadOnlyList<UserSummary>>> ListUsers([FromQuery] string? search, CancellationToken ct) =>
         Ok(await admin.ListUsersAsync(search, ct));
 
+    /// <summary>One user's name, email and standing, so admin pages can show who is behind an id.</summary>
+    [HttpGet("users/{userId}")]
+    public async Task<ActionResult<UserSummary>> GetUser(string userId, CancellationToken ct) =>
+        Ok(await admin.GetUserAsync(userId, ct));
+
     /// <summary>Sets a user's account standing (Active, Warned, Suspended or Blocked).</summary>
     [HttpPut("users/{userId}/status")]
     public async Task<IActionResult> SetUserStatus(

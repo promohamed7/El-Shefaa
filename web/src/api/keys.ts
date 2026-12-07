@@ -53,6 +53,7 @@ export const keys = {
   dependents: ["account", "dependents"] as const,
 
   adminUsers: (search: string) => ["admin", "users", search] as const,
+  adminUser: (userId: string) => ["admin", "user", userId] as const,
   adminVerifications: ["admin", "verifications"] as const,
   adminReports: ["admin", "reports"] as const,
   adminAudit: ["admin", "audit"] as const,
