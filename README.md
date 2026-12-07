@@ -147,5 +147,5 @@ cd web && npm run lint && npm run build
 | Shahd Mohamed Ali | BE2: catalog, donation listings, requests, chat, handover, needs, OCR, tests |
 | Nada Mostafa | BE3: consultations, sessions, blood, notifications, jobs, triage, heatmap, tests |
 | Mohamed Alaa Mohamed | Frontend, design system, PostgreSQL migration, Docker and deployment, Google sign-in |
-| Renad Mohamed | Team member |
-| Ehab Elsayed | Team member |
+| Renad Mohamed | UI/UX design |
+| Ehab Elsayed | Testing |
