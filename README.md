@@ -1,131 +1,149 @@
-# Shefaa – Backend
+<p align="center">
+  <img src="brand/wasla/logos/wasla-logo-latin.svg" alt="Wasla" height="72">
+</p>
 
-> **Run everything on your machine:** `docker compose up -d --build`, then open http://localhost:8080. Full guide (Arabic): [docs/RUN-LOCAL.md](docs/RUN-LOCAL.md).
+# Wasla (وصلة)
 
-ASP.NET Core Web API on .NET 10 with EF Core and PostgreSQL. It covers BE1 (platform: accounts, profiles, verification, admin, trust, OTP, impact), BE2 (medicine and equipment donations) and BE3 (care and notifications), plus tests, CI and this README.
+**A free Egyptian platform that connects people who have medicine, medical equipment, blood or medical knowledge with the people who need them.**
 
-## Requirements
+Live: **https://wasla.inbyte.dev** · Final project, DEPI .NET Full Stack track.
 
-- .NET 10 SDK (`dotnet --version` should start with `10.`)
-- Visual Studio 2022 (17.14+) or Visual Studio 2026, with the ASP.NET and web development workload
-- PostgreSQL 15+ (`docker compose up -d db` starts one), or the whole stack with `docker compose up -d --build`
-
-## Solution layout
-
-| Project | Role |
+| | |
 |---|---|
-| `Shefaa.Core` | Entities, enums, role names, repository and unit-of-work interfaces. No EF or web references. |
-| `Shefaa.Data` | `ShefaaDbContext` (PostgreSQL), generic repository, unit of work, identity seeding. |
-| `Shefaa.Services` | Business logic: accounts, profiles, verification, admin, audit, ratings, reports, trust score (BE1); catalog, listings, requests, chat, needs (BE2); consultations, notifications, blood, jobs, triage, heatmap (BE3). |
-| `Shefaa.API` | Controllers, validation (FluentValidation), global error handling (ProblemDetails), Swagger, JWT. |
-| `Shefaa.Tests` | xUnit unit tests (`Unit/`) and service + repository tests on SQLite in memory (`Integration/`). |
+| Documentation (PDF) | [docs/project/Wasla-Project-Documentation.pdf](docs/project/Wasla-Project-Documentation.pdf) |
+| Presentation (PPT) | [presentation/Wasla-Final-Presentation.pptx](presentation/Wasla-Final-Presentation.pptx) |
+| API reference | [docs/api/API.md](docs/api/API.md) (+ [swagger.json](docs/api/swagger.json)) |
+| Database: ERD, SQL script, migrations | [database/](database/) |
+| Analysis and design diagrams (UML, DFD, architecture) | [docs/diagrams/](docs/diagrams/) ([index](docs/README.md)) |
 
-Layers depend downward only: API → Services → Core, and API → Data → Core.
+## The problem
 
-## Setup (once)
+In Egypt, many homes hold unused medicine that expires in a drawer while other people cannot find or afford the same medicine. Shortages come and go by governorate. Blood requests reach donors through scattered social-media posts, and many people have nobody to ask a quick medical question. Giving medicine away is also risky: it can be expired, banned, or need a prescription.
 
-From the repo root in PowerShell:
+## The solution
 
-```powershell
-.\scripts\setup.ps1
+Wasla puts three kinds of help in one place, and builds the safety rules into how it works:
+
+- **Donations:** donors list spare medicine and equipment, and seekers find it on a map and request it. Every listing is checked for expiry and banned substances. Prescription medicines go through a verified partner pharmacy. The handover is confirmed with a 4-digit code, and the exact address is shown only after the donor accepts.
+- **Care:** verified volunteer doctors answer written questions and run booked sessions. A triage assistant (Claude, with a rules fallback) points to the right specialty and shows the emergency number first when symptoms are urgent.
+- **Blood:** hospitals' urgent blood requests reach compatible donors nearby, who answer in one tap.
+
+## Features
+
+| Area | What users can do |
+|---|---|
+| Accounts | Sign up with email or **Google**, confirm by email, phone OTP, roles (donor/seeker, doctor, partner, admin), family members (dependents), private health profile |
+| Donations | Create listings with photos, read the pack with OCR, search by medicine, category and distance on a map, request, accept or decline, chat in real time, handover code, ratings |
+| Shortages | Post a needed medicine, get notified when it is donated nearby, public shortage heatmap per governorate |
+| Consultations | Ask a doctor (optionally anonymous), answers and attachments, doctor availability and booked sessions with a summary, AI triage |
+| Blood | Register as a donor, post an urgent request at a hospital, matching by blood type and distance, responses |
+| Trust and safety | Verification of doctors and partner pharmacies, reports, trust score, account standing (warn, suspend, block), banned substances, audit log |
+| Admin | Overview, verification queue, reports, users, medicine catalog and banned list, audit log |
+| Notifications | In-app and live (SignalR), email, SMS; background jobs expire old listings and send reminders |
+| Interface | Arabic (RTL) and English, light and dark themes, works on phones |
+
+## Technologies
+
+| Layer | Stack |
+|---|---|
+| Backend | **ASP.NET Core Web API (.NET 10)**, C#, Entity Framework Core 10, ASP.NET Identity + JWT (access and refresh tokens), Google sign-in, FluentValidation, SignalR, Hangfire, Serilog, Swagger |
+| Database | **PostgreSQL 17** (Npgsql), EF Core migrations |
+| Frontend | **React 19**, TypeScript, Vite, TanStack Query, React Router, Leaflet (maps), SignalR client |
+| Services | Anthropic Claude (triage), Tesseract (OCR), SendGrid (email), Twilio (SMS). Each one is optional and falls back to a local behaviour. |
+| Testing | xUnit (222 tests: unit and integration on SQLite), ESLint, TypeScript checks |
+| DevOps | Docker, docker compose, nginx, GitHub Actions CI, Coolify on a VPS (Traefik + HTTPS) |
+
+## Architecture
+
+```
+React SPA (web/) ──HTTP /api, WebSocket /hubs──▶ nginx ──▶ ASP.NET Core API (src/)
+                                                          │
+                     Shefaa.API  (controllers, validation, SignalR hubs, Hangfire jobs)
+                         │
+                     Shefaa.Services  (business rules: listings, requests, consultations, blood, trust …)
+                         │
+                     Shefaa.Data  (EF Core DbContext, repositories, unit of work, seeding) ──▶ PostgreSQL
+                         │
+                     Shefaa.Core  (entities, enums, interfaces — no dependencies)
 ```
 
-The script creates `Shefaa.sln`, adds the projects, installs NuGet packages and project references, and builds. Running it again is safe.
+Layers depend downward only. More detail: [system architecture](docs/diagrams/06-System-Architecture/ARCH-001-system-architecture.png), [component and deployment diagrams](docs/diagrams/03-UML/06-Component-and-Deployment/).
 
-## Team workflow
+## Repository layout
 
-The repo is private on a free GitHub plan, so branch protection is not available. The team follows these rules instead:
+| Folder | Contents |
+|---|---|
+| [`src/`](src/) | Backend source: `Shefaa.Core`, `Shefaa.Data`, `Shefaa.Services`, `Shefaa.API` |
+| [`web/`](web/) | Frontend source (React + TypeScript) |
+| [`tests/`](tests/) | Backend tests (xUnit) |
+| [`database/`](database/) | ERD, SQL schema script and database notes |
+| [`docs/`](docs/) | Project documentation (PDF), API reference, analysis and design diagrams, feature notes, run guide |
+| [`presentation/`](presentation/) | The final presentation |
+| [`brand/`](brand/) | Logo, fonts, colours and identity rules |
+| [`docker/`](docker/), `docker-compose*.yml` | Container images and the local and server setups |
+| [`scripts/`](scripts/) | Helper scripts (setup, API and ERD generators) |
 
-1. Never push directly to `main` or `develop`.
-2. For each task, create a branch from `develop`: `feature/BE1-06-auth` (use the task ID).
-3. Open a pull request into `develop`. Fill in the PR template.
-4. One other member reviews and approves the PR.
-5. Merge only when the CI check `build-and-test` is green.
-6. `main` only gets merges from `develop` when a release is ready.
+## Run it
 
-The solution file is `Shefaa.slnx` (created by .NET 10). Use it in every `dotnet` command.
+### Option 1: Docker (recommended)
 
-## Manual steps (developer)
+Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
-1. **Secrets.** Set the JWT key and, optionally, an admin account. Run these in the `Shefaa.API` folder:
-   ```powershell
-   dotnet user-secrets init --project src/Shefaa.API
-   dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>" --project src/Shefaa.API
-   dotnet user-secrets set "Seed:AdminEmail" "admin@shefaa.local" --project src/Shefaa.API
-   dotnet user-secrets set "Seed:AdminPassword" "<strong password>" --project src/Shefaa.API
-   ```
-2. **Initial migration.** Create it once, then commit the `Migrations` folder:
-   ```powershell
-   dotnet ef migrations add InitialCreate --project src/Shefaa.Data --startup-project src/Shefaa.API
-   ```
-   The API applies pending migrations on startup (`Database.MigrateAsync`).
-3. **Run.** Start `Shefaa.API` from Visual Studio (https profile). Swagger opens at `/swagger`. Sign in with `POST /api/auth/login`, press **Authorize** and paste the `accessToken`.
-4. **Tests.** `dotnet test` or Test Explorer.
-5. **GitHub (BE1-01).** Create the repo, `develop` and `main` branches, and protect both (pull request required, one reviewer, CI must pass). Commit the `.github` folder.
-6. **Azure (BE1-17).** Create an App Service and an Azure SQL database. Put the publish profile into the repo secret `AZURE_WEBAPP_PUBLISH_PROFILE` and the app name into `AZURE_WEBAPP_NAME`. Set `ConnectionStrings:Default`, `Jwt:*`, `Cors:AllowedOrigins` and `App:BaseUrl` as App Service settings. Do not put secrets in `appsettings.json`.
-7. **Email (BE3-07).** Without a key, `LoggingEmailSender` only writes to the log. For real email set `SendGrid:ApiKey` and `SendGrid:FromEmail` (user secrets or App Service settings).
-8. **AI triage (BE3-09, optional).** Set `Triage:ApiKey` (Anthropic) to use Claude. Without it, the triage endpoint runs on keyword rules.
-9. **SMS (BE1-14).** Without settings, SMS (OTP codes, urgent alerts) is written to the log. For real SMS set `Twilio:AccountSid`, `Twilio:AuthToken` and `Twilio:FromNumber`.
-10. **Background jobs (BE3-08).** Hangfire uses the same PostgreSQL database (schema `hangfire`, created on first start). The dashboard is at `/hangfire` in Development, local requests only.
+```bash
+git clone https://github.com/promohamed7/El-Shefaa.git
+cd El-Shefaa
+docker compose up -d --build
+```
 
-## Endpoints (BE1)
+Open **http://localhost:8080**. The first start takes a few minutes. It creates the database, the medicine catalog and the demo data.
 
-| Method | Route | Who | Purpose |
-|---|---|---|---|
-| POST | `/api/auth/register` | anonymous | Create account, send confirmation email |
-| POST | `/api/auth/confirm-email` | anonymous | Confirm email |
-| POST | `/api/auth/login` | anonymous | Get access and refresh tokens |
-| POST | `/api/auth/refresh` | anonymous | Rotate tokens |
-| POST | `/api/auth/forgot-password` | anonymous | Send reset email (always 202) |
-| POST | `/api/auth/reset-password` | anonymous | Set new password |
-| GET / PUT | `/api/profile/health` | user | Health profile (private by default) |
-| POST | `/api/profile/doctor` | user | Create doctor profile (unverified) |
-| POST | `/api/profile/partner` | user | Create partner profile (unverified) |
-| GET / POST | `/api/dependents` | user | List and add dependents |
-| PUT / DELETE | `/api/dependents/{id}` | user | Edit and remove own dependents |
-| POST | `/api/verification` | user | Submit a verification document |
-| POST | `/api/reviews` | user | Rate another user (1–5) |
-| POST | `/api/reports` | user | Report a user or content |
-| POST | `/api/otp/send` | user | Send a 6-digit code to a phone number (rate limited) |
-| POST | `/api/otp/verify` | user | Confirm the phone number with the code |
-| GET | `/api/impact` | anonymous | Landing page counters: donors, verified doctors, verified partners |
-| GET | `/api/admin/users?search=` | Admin | Search users |
-| PUT | `/api/admin/users/{id}/status` | Admin | Active, Warned, Suspended or Blocked |
-| GET | `/api/admin/verifications/pending` | Admin | Verification queue |
-| POST | `/api/admin/verifications/{id}/decision` | Admin | Approve or reject (reason required) |
-| GET | `/api/admin/reports/open` | Admin | Open reports |
-| POST | `/api/admin/reports/{id}/decision` | Admin | Uphold or dismiss |
-| GET | `/api/admin/audit-logs?take=` | Admin | Recent audit entries |
+| Account | Email | Password |
+|---|---|---|
+| Admin | `admin@wasla.local` | `Admin#12345` |
+| Donor | `donor@demo.wasla.inbyte.dev` | `Demo#12345` |
+| Seeker | `seeker@demo.wasla.inbyte.dev` | `Demo#12345` |
+| Doctor | `doctor@demo.wasla.inbyte.dev` | `Demo#12345` |
+| Partner pharmacy | `pharmacy@demo.wasla.inbyte.dev` | `Demo#12345` |
 
-Enums are sent as strings (for example `"Clinic"`, `"Suspended"`).
+These defaults are for your own machine only. Change them in a `.env` file copied from [`.env.example`](.env.example). Stop with `docker compose down`, and add `-v` to wipe the data.
 
-## Care and notifications (BE3)
+### Option 2: without Docker for the app
 
-Consultations, doctor queue and sessions, notifications (in-app, email, SMS), blood donation, background jobs, AI triage and the shortage heatmap. Endpoints and rules are in `docs/BE3-*.md`; the frontend guide (hubs, flows, dates) is `docs/BE3-Frontend-Guide.md`.
+Requirements: .NET 10 SDK, Node.js 22, and PostgreSQL (or only `docker compose up -d db`).
 
-## Security notes
+```bash
+docker compose up -d db
+```
 
-- **Passwords:** ASP.NET Identity hashing, minimum 8 characters, uppercase letter and digit, lockout after 5 failed attempts for 15 minutes (NFR-004).
-- **Tokens:** access tokens are short-lived JWTs (15 min). Refresh tokens are random, stored only as SHA-256 hashes with an expiry, and rotated on every use. Password reset revokes the refresh token.
-- **CSRF:** not applicable. The API uses bearer tokens in the `Authorization` header, not cookies. (BE1-08 lists CSRF; this is the reason we do not add antiforgery tokens.)
-- **XSS:** input is stripped of HTML tags on write (`InputSanitizer`), and React escapes on output.
-- **SQL injection:** EF Core parameterises all queries. No raw SQL is used.
-- **Dates:** every `DateTime` is stored and returned in UTC (JSON ends with `Z`); the frontend converts to local time.
-- **Errors:** unknown exceptions return a generic 500 ProblemDetails. The details go to the log only.
-- **Authorization:** admin endpoints require the `Admin` role. Dependents are checked for ownership, and a non-owned id returns 404, not 403.
+```bash
+cd src/Shefaa.API
+dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>"
+dotnet run --urls http://localhost:5000
+```
 
-## Decisions and deviations (please review)
+```bash
+cd web
+npm install
+npm run dev
+```
 
-- **Spatial storage.** The team plan says NetTopologySuite geography types (BE1-03). BE1 stores coordinates as `Lat`/`Lng` doubles with range checks, because the ERD prototype does this and BE2 owns location search (BE2-05). Switch in BE2 if the team prefers geography.
-- **Catalog and banned list.** BE1-11 mentions admin APIs for the catalog and banned list. Those entities (Medicine, Category, ActiveIngredient, BannedSubstance) belong to BE2-01 and are not in this repo yet.
-- **Allergies and listing context on reviews** depend on BE2 entities and are added when those land. Consultation context on reviews (`Review.ConsultationId`) was added in BE3-03.
-- **Verification approval** verifies every profile the user has (doctor and/or partner). Splitting this needs a target type on `VerificationDocument`.
-- **One general rating per reviewer and reviewee** (`/api/reviews`). Ratings given through a consultation (BE3-03) are separate: one per consultation. Both count in the trust score.
-- **Trust score:** no ratings starts at 50, each rating maps 1–5 to 0–100, each upheld report subtracts 10 (`TrustScoreCalculator`). The team plan marks this as Should, but it is implemented.
-- **Phone OTP (BE1-14)** uses Twilio when configured, otherwise the code is written to the log. **Impact statistics (BE1-15)** count accounts by role.
-- **Swagger:** XML comments are included, and the **Authorize** button takes the JWT access token.
-- **Rate limit on sign-in:** 5 attempts per IP every 15 minutes (login, forgot and reset password, OTP send and verify). A whole team testing from one network shares that limit; restart the API to reset it during a demo.
+Open http://localhost:5173. Swagger is at http://localhost:5000/swagger. The full guide, in Arabic, is [docs/RUN-LOCAL.md](docs/RUN-LOCAL.md). Configuration for email, SMS, AI triage and Google sign-in is in [docs/BACKEND.md](docs/BACKEND.md).
 
-## Migration notes
+### Tests
 
-The migration-free prototype (`shefaa_schema.sql`, SQLite) is for reference only. The real schema comes from EF migrations.
+```bash
+dotnet test Shefaa.slnx
+```
+
+```bash
+cd web && npm run lint && npm run build
+```
+
+## Team
+
+| Member | Main work |
+|---|---|
+| Nour Tarek | BE1: platform, accounts, authentication, verification, admin, OTP, impact |
+| Shahd Mohamed Ali | BE2: catalog, donation listings, requests, chat, handover, needs, OCR, tests |
+| Nada Mostafa | BE3: consultations, sessions, blood, notifications, jobs, triage, heatmap, tests |
+| Mohamed Alaa Mohamed | Frontend, design system, PostgreSQL migration, Docker and deployment, Google sign-in |

@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+using Shefaa.Core.Interfaces;
 using Shefaa.Core.Enums;
 using Shefaa.Core.Entities;
 using Shefaa.Data;
@@ -16,6 +18,8 @@ public class DemoSeederTests : IAsyncLifetime
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
     private ServiceProvider _services = null!;
     private AsyncServiceScope _scope;
+
+    private readonly IFileStorage _files = Substitute.For<IFileStorage>();
 
     private ShefaaDbContext Db => _scope.ServiceProvider.GetRequiredService<ShefaaDbContext>();
 
@@ -48,15 +52,28 @@ public class DemoSeederTests : IAsyncLifetime
     [Fact]
     public async Task Seeds_once_with_rated_doctors_and_open_admin_work()
     {
-        await DemoSeeder.SeedAsync(Db, Users, "Demo#12345");
+        _files.SaveAsync(Arg.Any<Stream>(), ".svg", Arg.Any<CancellationToken>()).Returns(c => $"/api/files/{Guid.NewGuid():N}.svg");
+        await DemoSeeder.SeedAsync(Db, Users, _files, "Demo#12345");
         var userCount = await Db.Users.CountAsync();
         var listingCount = await Db.DonationListings.CountAsync();
 
-        await DemoSeeder.SeedAsync(Db, Users, "Demo#12345");
+        await DemoSeeder.SeedAsync(Db, Users, _files, "Demo#12345");
 
         Assert.Equal(userCount, await Db.Users.CountAsync());
         Assert.Equal(listingCount, await Db.DonationListings.CountAsync());
         Assert.True(listingCount > 50);
+
+        // Search hides a medicine without its two photos, so every seeded medicine must have both.
+        var medicinesMissingPhotos = await Db.DonationListings
+            .Where(l => l.ListingType == ListingType.Medicine)
+            .CountAsync(l => !l.Images.Any(i => i.ImageType == ListingImageType.Pack) || !l.Images.Any(i => i.ImageType == ListingImageType.ExpiryLabel));
+        Assert.Equal(0, medicinesMissingPhotos);
+
+        // Data seeded before the photos existed gets them on the next start.
+        Db.ListingImages.RemoveRange(Db.ListingImages);
+        await Db.SaveChangesAsync();
+        await DemoSeeder.SeedAsync(Db, Users, _files, "Demo#12345");
+        Assert.Equal(0, await Db.DonationListings.CountAsync(l => l.ListingType == ListingType.Medicine && l.Images.Count != 2));
 
         var verified = await Db.DoctorProfiles.Where(p => p.IsVerified).Select(p => p.UserId).ToListAsync();
         var rated = await Db.Reviews.Where(r => r.ConsultationId != null).Select(r => r.RevieweeId).Distinct().ToListAsync();

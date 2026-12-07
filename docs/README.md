@@ -2,6 +2,8 @@
 
 This directory contains the complete visual documentation suite for **Shefaa (شفاء)** — the AI-powered surplus medicine redistribution, medical consultation, and urgent blood donation platform — prepared to satisfy the **DEPI (Digital Egypt Pioneers Initiative)** Software Analysis, Design & Documentation requirements (`QA-04` through `QA-23`).
 
+> These diagrams come from the analysis and design phase. Some planned choices changed during the build (PostgreSQL instead of Azure SQL, .NET 10, Docker on a VPS instead of Azure). The architecture as built is in [project/architecture.png](project/architecture.png), and the ERD generated from the real schema is in [../database/](../database/).
+
 > **Deliverables Included:** **46 High-Resolution PNG Diagrams & Specifications** organized under [`docs/diagrams/`](diagrams/).
 
 ---

@@ -17,8 +17,16 @@ public class FilesController(IFileStorage storage) : ControllerBase
         var stream = await storage.OpenReadAsync(name, ct);
         if (stream is null) return NotFound();
 
-        var type = Path.GetExtension(name).ToLowerInvariant() switch
+        var extension = Path.GetExtension(name).ToLowerInvariant();
+        if (extension == ".svg")
         {
+            // Only the demo seeder writes SVG (uploads accept JPEG, PNG and WebP). Opened directly, it may not run anything.
+            Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+        }
+
+        var type = extension switch
+        {
+            ".svg" => "image/svg+xml",
             ".png" => "image/png",
             ".webp" => "image/webp",
             _ => "image/jpeg",

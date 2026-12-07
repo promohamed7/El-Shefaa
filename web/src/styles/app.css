@@ -1881,6 +1881,11 @@ label.btn {
   .page {
     padding-inline: var(--space-4);
   }
+  /* The sub-navigation bleeds to the edges by the page padding, so it shrinks with it. */
+  .subnav {
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+  }
   .chat__composer {
     flex-direction: column;
     align-items: stretch;

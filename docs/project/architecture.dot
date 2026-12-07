@@ -1,0 +1,27 @@
+digraph A {
+graph [rankdir=TB, bgcolor="#FBFAF7", fontname="IBM Plex Sans Arabic", nodesep=0.45, ranksep=0.55, pad=0.4, splines=spline];
+node [shape=box, style="rounded,filled", fillcolor="#FBFAF7", color="#B7B6A9", penwidth=1.4, fontname="IBM Plex Sans Arabic", fontsize=13, fontcolor="#333832", margin="0.22,0.12"];
+edge [color="#5F6457", penwidth=1.3, arrowsize=0.75, fontname="IBM Plex Sans Arabic", fontsize=11, fontcolor="#5F6457"];
+user [label=<<b>Browser / phone</b><br/><font point-size="11" color="#5F6457">React 19 SPA · Arabic RTL + English · light and dark</font>>, fillcolor="#B3D943", color="#B3D943", fontcolor="#1F221E"];
+traefik [label=<<b>Traefik</b><br/><font point-size="11" color="#5F6457">HTTPS, Let's Encrypt · wasla.inbyte.dev</font>>];
+subgraph cluster_vps { label=<<b>VPS · Coolify · Docker</b>>; fontsize=15; fontcolor="#333832"; style="rounded,filled"; fillcolor="#F2F0EA"; color="#DCDAD0"; margin=18;
+  nginx [label=<<b>web</b> · nginx<br/><font point-size="11" color="#5F6457">static SPA · proxies /api and /hubs</font>>];
+  subgraph cluster_api { label=<<b>api</b> · ASP.NET Core (.NET 10)>; fontsize=13; fontcolor="#333832"; style="rounded,filled"; fillcolor="#FBFAF7"; color="#B7B6A9"; margin=14;
+    apil [label=<<b>Shefaa.API</b><br/><font point-size="11" color="#DCDAD0">25 controllers · JWT + Google · FluentValidation<br/>SignalR hubs: chat, notifications · Hangfire jobs · rate limits</font>>, fillcolor="#333832", fontcolor="#F2F0EA", color="#333832"];
+    svc [label=<<b>Shefaa.Services</b><br/><font point-size="11" color="#5F6457">listings state machine · requests · handover · needs<br/>consultations · blood matching · trust score · triage · OCR</font>>];
+    data [label=<<b>Shefaa.Data</b><br/><font point-size="11" color="#5F6457">EF Core DbContext · repositories · unit of work · seeding</font>>];
+    core [label=<<b>Shefaa.Core</b><br/><font point-size="11" color="#5F6457">entities · enums · interfaces</font>>, style="rounded,dashed,filled"];
+  }
+  db [label=<<b>PostgreSQL 17</b><br/><font point-size="11" color="#5F6457">35 tables · hangfire schema</font>>, shape=cylinder, style=filled, fillcolor="#DCDAD0", color="#B7B6A9"];
+  vol [label=<<b>Volumes</b><br/><font point-size="11" color="#5F6457">uploads · data-protection keys</font>>, shape=folder, style=filled, fillcolor="#DCDAD0", color="#B7B6A9"];
+}
+subgraph cluster_ext { label=<<b>External services (each optional)</b>>; fontsize=13; fontcolor="#333832"; style="rounded"; color="#DCDAD0"; margin=14;
+  google [label="Google sign-in"]; claude [label="Anthropic Claude\n(triage)"]; mail [label="SendGrid\n(email)"]; sms [label="Twilio\n(SMS / OTP)"]; osm [label="OpenStreetMap\n(map tiles)"];
+}
+user -> traefik [label=" HTTPS · WebSocket"]; traefik -> nginx; nginx -> apil [label=" /api · /hubs"];
+apil -> svc; svc -> data; data -> db; apil -> vol [style=dashed];
+apil -> core [style=dotted, arrowhead=none]; svc -> core [style=dotted, arrowhead=none]; data -> core [style=dotted, arrowhead=none];
+svc -> claude [style=dashed]; svc -> mail [style=dashed]; svc -> sms [style=dashed]; apil -> google [style=dashed, label=" verify ID token"];
+user -> osm [style=dashed];
+{rank=same; google; claude; mail; sms; osm}
+}

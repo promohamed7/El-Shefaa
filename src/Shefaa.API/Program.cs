@@ -14,6 +14,7 @@ using Serilog;
 using Shefaa.API.Middleware;
 using Shefaa.API.Validation;
 using Shefaa.Core.Entities;
+using Shefaa.Core.Interfaces;
 using Shefaa.Data;
 using Shefaa.Data.Seed;
 using Shefaa.Services;
@@ -188,6 +189,7 @@ using (var scope = app.Services.CreateScope())
         await DemoSeeder.SeedAsync(
             db,
             scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
+            scope.ServiceProvider.GetRequiredService<IFileStorage>(),
             app.Configuration["Seed:DemoPassword"]);
     }
 }
