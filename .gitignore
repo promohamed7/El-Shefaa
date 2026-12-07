@@ -1,16 +1,7 @@
-## .NET build output
-bin/
-obj/
-out/
-*.user
-*.suo
-
-## Visual Studio
-.vs/
-
-## Local secrets (use dotnet user-secrets instead)
-appsettings.Development.json
-appsettings.*.local.json
-
-## Local settings for docker compose
+node_modules/
+dist/
+playwright-report/
+test-results/
 .env
+.env.*
+!.env.example
