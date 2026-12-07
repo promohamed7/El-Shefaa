@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Shefaa.Core.Constants;
 using Shefaa.Core.Entities;
+using Shefaa.Core.Interfaces;
 using Shefaa.Core.Enums;
 
 namespace Shefaa.Data.Seed;
@@ -80,7 +81,7 @@ public static class DemoSeeder
 
     /// <summary>Adds the demo data, once.</summary>
     public static async Task SeedAsync(
-        ShefaaDbContext db, UserManager<ApplicationUser> users, string? password, CancellationToken ct = default)
+        ShefaaDbContext db, UserManager<ApplicationUser> users, IFileStorage files, string? password, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(password))
         {
@@ -89,7 +90,8 @@ public static class DemoSeeder
 
         if (await db.Users.AnyAsync(u => u.Email!.EndsWith("@" + Domain), ct))
         {
-            return; // already seeded
+            await AddMissingPhotosAsync(db, files, ct); // already seeded; data seeded before the photos existed gets them now
+            return;
         }
 
         var medicines = await db.Medicines.Include(m => m.Category).Include(m => m.Ingredients)
@@ -289,7 +291,9 @@ public static class DemoSeeder
                 MedicineId = medicine?.Id,
                 EquipmentTypeId = item?.Id,
                 Quantity = isMedicine ? Rng.Next(1, 4) : 1,
-                ExpiryDate = isMedicine ? DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(Rng.Next(2, 20))) : null,
+                ExpiryDate = !isMedicine ? null
+                    : status == ListingStatus.Expired ? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-Rng.Next(3, 30)))
+                    : DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(Rng.Next(3, 20))),
                 Condition = isMedicine ? Pick(Conditions) : Pick(EquipmentConditions),
                 Location = place.District,
                 LocationLat = Jitter(place.Lat),
@@ -340,6 +344,9 @@ public static class DemoSeeder
         }
 
         await db.SaveChangesAsync(ct);
+
+        // Search shows a medicine only with two photos (the pack and the expiry label), so every one gets both.
+        await AddMissingPhotosAsync(db, files, ct);
 
         // ---------- Requests, handovers and chats ----------
         var seekers = new List<ApplicationUser> { seeker };
@@ -717,5 +724,30 @@ public static class DemoSeeder
         }
 
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Gives every demo medicine listing without photos its pack and expiry-label pictures.</summary>
+    private static async Task AddMissingPhotosAsync(ShefaaDbContext db, IFileStorage files, CancellationToken ct)
+    {
+        var bare = await db.DonationListings
+            .Include(l => l.Medicine).ThenInclude(m => m!.Category)
+            .Include(l => l.Medicine).ThenInclude(m => m!.Ingredients).ThenInclude(i => i.ActiveIngredient)
+            .Where(l => l.ListingType == ListingType.Medicine && l.ExpiryDate != null && !l.Images.Any())
+            .Where(l => db.Users.Any(u => u.Id == l.DonorId && u.Email!.EndsWith("@" + Domain)))
+            .ToListAsync(ct);
+
+        foreach (var l in bare)
+        {
+            db.ListingImages.Add(new ListingImage { ListingId = l.Id, ImageType = ListingImageType.Pack, FileUrl = await SaveSvg(DemoPhotos.Pack(l.Medicine!, l.Id)) });
+            db.ListingImages.Add(new ListingImage { ListingId = l.Id, ImageType = ListingImageType.ExpiryLabel, FileUrl = await SaveSvg(DemoPhotos.ExpiryLabel(l.ExpiryDate!.Value, l.Id)) });
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        async Task<string> SaveSvg(string svg)
+        {
+            using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(svg));
+            return await files.SaveAsync(stream, ".svg", ct);
+        }
     }
 }
