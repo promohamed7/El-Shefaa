@@ -22,6 +22,18 @@ function Id({ value }: { value: string }) {
   );
 }
 
+/** Shows who is behind a user id: the name (and email on hover), falling back to the short id. */
+function Person({ userId }: { userId: string }) {
+  const user = useQuery({ queryKey: keys.adminUser(userId), queryFn: () => adminApi.user(userId), staleTime: 300_000 });
+  const name = user.data?.fullName || user.data?.email;
+  if (!name) return <Id value={userId} />;
+  return (
+    <bdi className="person" title={user.data?.email ?? userId}>
+      {name}
+    </bdi>
+  );
+}
+
 export function AdminVerificationsPage() {
   const { t } = useI18n();
   const docs = useQuery({ queryKey: keys.adminVerifications, queryFn: adminApi.pendingVerifications });
@@ -61,7 +73,7 @@ function VerificationItem({ doc }: { doc: VerificationDocument }) {
     <li className="card stack stack--tight">
       <div className="row row--between">
         <span className="meta">
-          {t.admin.user}: <Id value={doc.userId} />
+          {t.admin.user}: <Person userId={doc.userId} />
           {t.common.sep}
           {ago(doc.createdAt)}
         </span>
@@ -138,7 +150,7 @@ function ReportTarget({ report }: { report: Report }) {
   if (report.targetType === "User")
     return (
       <span>
-        {label} <Id value={report.targetId} />
+        {label} <Person userId={report.targetId} />
       </span>
     );
   return (
@@ -173,7 +185,7 @@ function ReportItem({ report }: { report: Report }) {
         {report.reason}
       </p>
       <p className="meta">
-        {t.admin.reporter}: <Id value={report.reporterId} />
+        {t.admin.reporter}: <Person userId={report.reporterId} />
       </p>
       <div className="row">
         <Button busy={decide.isPending && decide.variables === true} onClick={() => decide.mutate(true)}>
@@ -320,7 +332,7 @@ export function AdminAuditPage() {
                       </bdi>
                     </td>
                     <td>
-                      <Id value={l.userId} />
+                      <Person userId={l.userId} />
                     </td>
                   </tr>
                 ))}

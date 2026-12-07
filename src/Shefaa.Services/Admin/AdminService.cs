@@ -16,6 +16,8 @@ public interface IAdminService
 {
     Task<IReadOnlyList<UserSummary>> ListUsersAsync(string? search, CancellationToken ct = default);
 
+    Task<UserSummary> GetUserAsync(string userId, CancellationToken ct = default);
+
     Task SetAccountStatusAsync(string adminId, string userId, AccountStatus status, CancellationToken ct = default);
 }
 
@@ -43,6 +45,14 @@ public class AdminService(
             .Select(u => new UserSummary(u.Id, u.Email, u.FullName, u.AccountStatus, u.TrustScore))
             .ToListAsync(ct);
     }
+
+    /// <inheritdoc />
+    public async Task<UserSummary> GetUserAsync(string userId, CancellationToken ct = default) =>
+        await users.Users
+            .Where(u => u.Id == userId)
+            .Select(u => new UserSummary(u.Id, u.Email, u.FullName, u.AccountStatus, u.TrustScore))
+            .FirstOrDefaultAsync(ct)
+        ?? throw new NotFoundException("User not found.");
 
     /// <inheritdoc />
     public async Task SetAccountStatusAsync(string adminId, string userId, AccountStatus status, CancellationToken ct = default)

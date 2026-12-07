@@ -35,6 +35,8 @@ services:
       Seed__AdminEmail: ${ADMIN_EMAIL:-admin@wasla.local}
       Seed__AdminPassword: ${ADMIN_PASSWORD:-Admin#12345}
       Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Seed__Demo: "${DEMO_DATA:-true}"
+      Seed__DemoPassword: ${DEMO_PASSWORD:-Demo#12345}
       Triage__ApiKey: ${TRIAGE_API_KEY:-}
       SendGrid__ApiKey: ${SENDGRID_API_KEY:-}
       Proxy__Hops: "1"
